@@ -1,0 +1,23 @@
+# Logs and local backups
+*.log
+logs/
+backups/
+Backups/
+
+# Test sandboxes and temporary files
+*.tmp
+.sandbox/
+TestResults/
+
+# Build outputs for future C#/C++/Python handlers
+bin/
+obj/
+__pycache__/
+*.pyc
+.venv/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vs/
+.vscode/

@@ -1,2 +1,69 @@
 # DevClean
 
+A modular, zero-dependency Windows utility (inspired by [Chris Titus Tech's WinUtil](https://github.com/ChrisTitusTech/winutil)) for cleanly uninstalling unneeded developer environments and sweeping away the residual `AppData` caches, virtual disks, dotfiles, `PATH` entries, and terminal/editor integrations left behind after standard uninstallers finish.
+
+## Features
+
+- **Selective, Opt-In Cleanup** — Choose exactly which development suites to clean and toggle 4 granular cleanup scopes per tool:
+  1. **Uninstall App** (winget / MSI / InnoSetup / Appx / WSL distros)
+  2. **AppData, Caches & Residual Files** (virtual disks, daemon logs, package caches)
+  3. **User Configs & Dotfiles** (`.gitconfig`, `.npmrc`, `.wslconfig`, `.docker` — *unchecked by default for safety*)
+  4. **PATH, Environment Variables & Editor/Terminal Integrations** (Windows Terminal profiles, VS Code extensions, `PATH` pruning)
+- **Initial Supported Suites:**
+  - **WSL** (Windows Subsystem for Linux + distros & `ext4.vhdx`)
+  - **Docker Desktop** (app, services, WSL distros, logs, caches)
+  - **Node.js** (runtime, npm/yarn/pnpm caches, nvm/fnm/volta)
+  - **Git for Windows** (app, Credential Manager, dotfiles, Git Bash profile)
+- **Built-In Safety Guardrails:**
+  - **Dry Run / Preview Mode** — inspect every exact command and path before deleting a single byte.
+  - **Dual-Layer Backup** — creates a native **Windows System Restore Point** *plus* a local snapshot of `PATH`, environment variables, and modified configs with an auto-generated `Restore-Backup.ps1` rollback script.
+  - **Protected Path Guardrails** — blocks accidental deletion of drive roots, Windows system directories, `Program Files`, or base user folders.
+- **Polyglot Plugin Architecture** — Currently built on native Windows PowerShell 5.1+ / WPF (XAML) with zero external runtime requirements, while supporting custom per-target handlers written in **PowerShell (`.ps1`), CMD (`.bat`/`.cmd`), Python (`.py`), or compiled C#/C++ executables (`.exe`)**.
+
+## Quick Start
+
+### GUI Mode
+Double-click `Launch-DevClean.bat` (or run from PowerShell):
+```powershell
+.\Launch-DevClean.bat
+```
+To launch directly with Administrator privileges (recommended for uninstalling apps and creating a System Restore Point):
+```powershell
+.\Launch-DevClean.bat --admin
+```
+
+### CLI / Automation Mode
+Scan installed tools and residual sizes without opening the GUI:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\DevClean.ps1 -NoGui -ScanOnly
+```
+
+Run a safe Dry Run preview against specific targets:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\DevClean.ps1 -NoGui -DryRun -Targets wsl,docker -Scopes app,residuals,integrations
+```
+
+## Scaling: Adding New Tools & Languages
+
+### 1. Declarative JSON Entry
+Add a new object to `config/targets.json` specifying `id`, `name`, `category`, `app`, `residuals`, `configs`, and `integrations`. The GUI automatically generates a new selectable card with inspection and size calculation—no XAML changes needed.
+
+### 2. Optional Custom Handler (PowerShell, CMD, Python, C#/C++ `.exe`)
+Attach a `handler` block in `config/targets.json`:
+```json
+"handler": {
+  "type": "powershell",
+  "path": "handlers/python/PythonHandler.ps1"
+}
+```
+Supported `type` values in `src/HandlerRunner.ps1`:
+- `powershell` — receives `-Action detect|remove -Target $target -Scopes $scopes -DryRun:$dryRun -LogCallback $cb`
+- `cmd` — invoked with `--action <detect|remove> --dry-run <true|false> --payload <temp-json-path>`
+- `python` — invoked via `python` / `py` with `--action <detect|remove> --dry-run <true|false> --payload <temp-json-path>` and returns JSON on stdout
+- `executable` / `dotnet` — invokes a compiled C#/C++ `.exe` with the same CLI arguments and JSON stdout contract
+
+## Running Automated Tests
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\DevClean.Tests.ps1
+```

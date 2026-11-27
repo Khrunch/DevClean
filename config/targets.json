@@ -1,0 +1,272 @@
+{
+  "schemaVersion": "1.0",
+  "targets": [
+    {
+      "id": "wsl",
+      "name": "WSL (Windows Subsystem for Linux)",
+      "category": "Containers & Linux",
+      "description": "Linux distributions (Ubuntu, Debian, etc.), virtual disks (ext4.vhdx), WSL store packages, and terminal profiles.",
+      "requiresAdminForApp": true,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/wsl/WslHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [
+          "Microsoft.WSL",
+          "Canonical.Ubuntu",
+          "Canonical.Ubuntu.2204",
+          "Canonical.Ubuntu.2404"
+        ],
+        "uninstallDisplayNames": [
+          "Windows Subsystem for Linux*",
+          "Ubuntu*"
+        ],
+        "appxPatterns": [
+          "*WindowsSubsystemForLinux*",
+          "*CanonicalGroupLimited.Ubuntu*",
+          "*TheDebianProject.DebianGNULinux*",
+          "*KaliLinux*",
+          "*SUSELinux*",
+          "*openSUSE*",
+          "*AlpineWSL*"
+        ],
+        "processes": [
+          "wsl",
+          "wslhost",
+          "vmmem",
+          "vmmemWSL"
+        ],
+        "services": []
+      },
+      "residuals": [
+        "%LOCALAPPDATA%\\wsl",
+        "%LOCALAPPDATA%\\lxss",
+        "%LOCALAPPDATA%\\Microsoft\\WSL",
+        "%LOCALAPPDATA%\\Packages\\CanonicalGroupLimited.Ubuntu*",
+        "%LOCALAPPDATA%\\Packages\\MicrosoftCorporationII.WindowsSubsystemForLinux*"
+      ],
+      "configs": [
+        "%USERPROFILE%\\.wslconfig"
+      ],
+      "integrations": {
+        "pathPatterns": [],
+        "envVars": [
+          "WSLENV",
+          "WSL_DISTRO_NAME",
+          "WSL_INTEROP"
+        ],
+        "windowsTerminalSources": [
+          "Microsoft.WSL",
+          "Windows.Terminal.Wsl"
+        ],
+        "windowsTerminalNames": [
+          "Ubuntu*",
+          "Debian*",
+          "Kali*",
+          "WSL*"
+        ],
+        "vsCodeExtensions": [
+          "ms-vscode-remote.remote-wsl"
+        ]
+      }
+    },
+    {
+      "id": "docker",
+      "name": "Docker Desktop",
+      "category": "Containers & Linux",
+      "description": "Docker Desktop app, WSL container distros, daemon logs, buildx caches, local volumes, and VS Code container extensions.",
+      "requiresAdminForApp": true,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/docker/DockerHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [
+          "Docker.DockerDesktop"
+        ],
+        "uninstallDisplayNames": [
+          "Docker Desktop*"
+        ],
+        "appxPatterns": [],
+        "processes": [
+          "Docker Desktop",
+          "com.docker.backend",
+          "com.docker.proxy",
+          "com.docker.build",
+          "dockerd",
+          "vpnkit"
+        ],
+        "services": [
+          "com.docker.service",
+          "docker"
+        ]
+      },
+      "residuals": [
+        "%LOCALAPPDATA%\\Docker",
+        "%LOCALAPPDATA%\\Docker Desktop",
+        "%APPDATA%\\Docker",
+        "%APPDATA%\\Docker Desktop",
+        "%LOCALAPPDATA%\\Programs\\Docker",
+        "C:\\ProgramData\\Docker",
+        "C:\\ProgramData\\DockerDesktop",
+        "C:\\Program Files\\Docker"
+      ],
+      "configs": [
+        "%USERPROFILE%\\.docker"
+      ],
+      "integrations": {
+        "pathPatterns": [
+          "*\\Docker\\Docker\\resources\\bin*",
+          "*\\Docker\\resources\\bin*",
+          "*\\.docker\\bin*"
+        ],
+        "envVars": [
+          "DOCKER_HOST",
+          "DOCKER_CERT_PATH",
+          "DOCKER_TLS_VERIFY",
+          "DOCKER_CONFIG",
+          "COMPOSE_PROJECT_NAME"
+        ],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [],
+        "vsCodeExtensions": [
+          "ms-azuretools.vscode-docker",
+          "ms-azuretools.vscode-containers",
+          "ms-vscode-remote.remote-containers"
+        ]
+      }
+    },
+    {
+      "id": "nodejs",
+      "name": "Node.js & JS Package Managers",
+      "category": "Runtimes",
+      "description": "Node.js runtime, npm/yarn/pnpm global caches, node-gyp build artifacts, version managers, and personal rc configs.",
+      "requiresAdminForApp": true,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/nodejs/NodeHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [
+          "OpenJS.NodeJS",
+          "OpenJS.NodeJS.LTS",
+          "CoreyButler.NVMforWindows"
+        ],
+        "uninstallDisplayNames": [
+          "Node.js*",
+          "NVM for Windows*"
+        ],
+        "appxPatterns": [],
+        "processes": [
+          "node"
+        ],
+        "services": []
+      },
+      "residuals": [
+        "%APPDATA%\\npm",
+        "%APPDATA%\\npm-cache",
+        "%LOCALAPPDATA%\\npm-cache",
+        "%LOCALAPPDATA%\\node-gyp",
+        "%LOCALAPPDATA%\\Yarn",
+        "%LOCALAPPDATA%\\pnpm",
+        "%LOCALAPPDATA%\\pnpm-store",
+        "%USERPROFILE%\\.npm",
+        "%USERPROFILE%\\.node-gyp",
+        "%USERPROFILE%\\.pnpm-store",
+        "%USERPROFILE%\\.yarn",
+        "%APPDATA%\\nvm",
+        "%LOCALAPPDATA%\\fnm_multishells",
+        "%LOCALAPPDATA%\\Volta",
+        "C:\\Program Files\\nodejs"
+      ],
+      "configs": [
+        "%USERPROFILE%\\.npmrc",
+        "%USERPROFILE%\\.yarnrc",
+        "%USERPROFILE%\\.yarnrc.yml",
+        "%USERPROFILE%\\.node_repl_history"
+      ],
+      "integrations": {
+        "pathPatterns": [
+          "*\\nodejs*",
+          "*\\AppData\\Roaming\\npm*",
+          "*\\AppData\\Local\\pnpm*",
+          "*\\Yarn\\bin*",
+          "*\\AppData\\Roaming\\nvm*",
+          "*\\Volta\\bin*"
+        ],
+        "envVars": [
+          "NODE_PATH",
+          "NODE_OPTIONS",
+          "NVM_HOME",
+          "NVM_SYMLINK",
+          "PNPM_HOME",
+          "VOLTA_HOME"
+        ],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [],
+        "vsCodeExtensions": []
+      }
+    },
+    {
+      "id": "git",
+      "name": "Git for Windows",
+      "category": "Version Control",
+      "description": "Git CLI, Git Bash, Git Credential Manager, global dotfiles (.gitconfig), PATH entries, and Git Bash terminal profile.",
+      "requiresAdminForApp": true,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/git/GitHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [
+          "Git.Git"
+        ],
+        "uninstallDisplayNames": [
+          "Git",
+          "Git version *",
+          "Git *"
+        ],
+        "appxPatterns": [],
+        "processes": [
+          "git",
+          "git-bash",
+          "git-credential-manager",
+          "ssh-agent"
+        ],
+        "services": []
+      },
+      "residuals": [
+        "%LOCALAPPDATA%\\GitCredentialManager",
+        "%LOCALAPPDATA%\\Programs\\Git",
+        "%APPDATA%\\Git",
+        "C:\\Program Files\\Git"
+      ],
+      "configs": [
+        "%USERPROFILE%\\.gitconfig",
+        "%USERPROFILE%\\.git-credentials",
+        "%USERPROFILE%\\.gitignore_global",
+        "%USERPROFILE%\\.minttyrc",
+        "%USERPROFILE%\\.bash_history"
+      ],
+      "integrations": {
+        "pathPatterns": [
+          "*\\Git\\cmd*",
+          "*\\Git\\bin*",
+          "*\\Git\\usr\\bin*",
+          "*\\Git\\mingw64\\bin*"
+        ],
+        "envVars": [
+          "GIT_SSH",
+          "GIT_EXEC_PATH",
+          "GIT_INSTALL_ROOT"
+        ],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [
+          "Git Bash*"
+        ],
+        "vsCodeExtensions": []
+      }
+    }
+  ]
+}

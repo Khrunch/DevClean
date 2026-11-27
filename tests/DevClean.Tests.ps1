@@ -1,0 +1,246 @@
+#Requires -Version 5.1
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
+. (Join-Path $ProjectRoot "src\Core.ps1")
+. (Join-Path $ProjectRoot "src\HandlerRunner.ps1")
+. (Join-Path $ProjectRoot "src\Detection.ps1")
+. (Join-Path $ProjectRoot "src\Backup.ps1")
+. (Join-Path $ProjectRoot "src\RemovalEngine.ps1")
+
+$script:Passed = 0
+$script:Failed = 0
+
+function Assert-True {
+    param([bool]$Condition, [string]$Message)
+    if ($Condition) {
+        $script:Passed++
+        Write-Host "  [PASS] $Message" -ForegroundColor Green
+    } else {
+        $script:Failed++
+        Write-Host "  [FAIL] $Message" -ForegroundColor Red
+    }
+}
+
+Write-Host "=== DevClean Automated Test Suite ===" -ForegroundColor Cyan
+
+# ------------------------------------------------------------------
+# 1. Catalog & Handler Schema Tests
+# ------------------------------------------------------------------
+Write-Host "`n[1] Catalog Schema & Handler Files" -ForegroundColor White
+$targets = @(Get-DevCleanTargets -ConfigPath (Join-Path $ProjectRoot "config\targets.json"))
+Assert-True ($targets.Count -ge 4) "Catalog contains at least 4 initial targets (found $($targets.Count))"
+
+$expectedIds = @("wsl", "docker", "nodejs", "git")
+foreach ($id in $expectedIds) {
+    $t = $targets | Where-Object { $_.id -eq $id } | Select-Object -First 1
+    Assert-True ($null -ne $t) "Target '$id' exists in targets.json"
+    if ($t -and $t.handler) {
+        $hPath = Join-Path $ProjectRoot ($t.handler.path -replace '/', '\')
+        Assert-True (Test-Path -LiteralPath $hPath) "Handler file exists for '$id': $($t.handler.path)"
+    }
+}
+
+# ------------------------------------------------------------------
+# 2. Protected Path Guardrail Tests
+# ------------------------------------------------------------------
+Write-Host "`n[2] Protected Path Safety Guardrails" -ForegroundColor White
+$unsafePaths = @(
+    "",
+    "C:\",
+    "C:\Windows",
+    "C:\Windows\System32",
+    "C:\Program Files",
+    "C:\ProgramData",
+    "C:\Users",
+    $env:USERPROFILE,
+    $env:APPDATA,
+    $env:LOCALAPPDATA,
+    (Join-Path $env:USERPROFILE "Desktop"),
+    (Join-Path $env:USERPROFILE "Documents"),
+    "%UNEXPANDED_VAR%\something"
+)
+foreach ($up in $unsafePaths) {
+    Assert-True (-not (Test-IsSafeDeletePath -Path $up)) "Blocks unsafe path: '$up'"
+}
+
+$safePaths = @(
+    "C:\Program Files\Docker",
+    "C:\ProgramData\DockerDesktop",
+    (Join-Path $env:USERPROFILE ".docker"),
+    (Join-Path $env:LOCALAPPDATA "Docker"),
+    (Join-Path $env:LOCALAPPDATA "wsl")
+)
+foreach ($sp in $safePaths) {
+    Assert-True (Test-IsSafeDeletePath -Path $sp) "Allows valid target path: '$sp'"
+}
+
+# ------------------------------------------------------------------
+# 3. FastDiskScanner & Byte Formatting
+# ------------------------------------------------------------------
+Write-Host "`n[3] Inline C# Disk Scanner & Formatting" -ForegroundColor White
+$sandbox = Join-Path ([System.IO.Path]::GetTempPath()) ("DevCleanTest_" + [Guid]::NewGuid().ToString("N"))
+
+try {
+    New-Item -ItemType Directory -Path $sandbox -Force | Out-Null
+
+    $resDir = Join-Path $sandbox "mock-residuals"
+    New-Item -ItemType Directory -Path $resDir -Force | Out-Null
+    $dummyBytes = New-Object byte[] 10240
+    [System.IO.File]::WriteAllBytes((Join-Path $resDir "cache.bin"), $dummyBytes)
+
+    $measured = Get-PathSizeBytes -Path $resDir
+    Assert-True ($measured -eq 10240) "FastDiskScanner measured exact 10,240 bytes (got $measured)"
+    Assert-True ((Format-ByteSize -Bytes 10240) -eq "10.0 KB") "Format-ByteSize formats 10240 as '10.0 KB'"
+
+    # ------------------------------------------------------------------
+    # 4. Sandboxed E2E: Detection -> DryRun -> Backup -> Removal -> Restore
+    # ------------------------------------------------------------------
+    Write-Host "`n[4] End-to-End Sandbox (Detect, DryRun, Backup, Remove, Restore)" -ForegroundColor White
+
+    $cfgFile = Join-Path $sandbox ".mockrc"
+    Set-Content -LiteralPath $cfgFile -Value "registry=https://example.invalid" -Encoding UTF8
+
+    $mockWtPath = Join-Path $sandbox "settings.json"
+    @{
+        defaultProfile = "{aaa}"
+        profiles = @{
+            list = @(
+                @{ guid = "{aaa}"; name = "Windows PowerShell"; hidden = $false },
+                @{ guid = "{bbb}"; name = "Ubuntu"; source = "Microsoft.WSL"; hidden = $false }
+            )
+        }
+    } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $mockWtPath -Encoding UTF8
+
+    $mockVsRoot = Join-Path $sandbox "vscode-ext"
+    New-Item -ItemType Directory -Path (Join-Path $mockVsRoot "mock.testext-1.0.0") -Force | Out-Null
+    Set-Content -LiteralPath (Join-Path $mockVsRoot "mock.testext-1.0.0\package.json") -Value "{}" -Encoding UTF8
+
+    $mockTarget = [PSCustomObject]@{
+        id                  = "mocktool"
+        name                = "Mock Dev Suite"
+        category            = "Test"
+        description         = "Sandbox verification target"
+        requiresAdminForApp = $false
+        app                 = [PSCustomObject]@{
+            wingetIds             = @()
+            uninstallDisplayNames = @()
+            appxPatterns          = @()
+            processes             = @()
+            services              = @()
+        }
+        residuals           = @($resDir)
+        configs             = @($cfgFile)
+        integrations        = [PSCustomObject]@{
+            pathPatterns           = @()
+            envVars                = @()
+            windowsTerminalSources = @("Microsoft.WSL")
+            windowsTerminalNames   = @()
+            vsCodeExtensions       = @("mock.testext")
+        }
+    }
+
+    $silentLog = { param($lvl, $line, $msg) }
+    $ctx = @{
+        WindowsTerminalSettingsPath = $mockWtPath
+        VsCodeExtensionsRoot        = $mockVsRoot
+    }
+
+    $scanRes = @(Invoke-DevCleanScan -Targets @($mockTarget) -ProjectRoot $ProjectRoot -LogCallback $silentLog -ExtraContext $ctx)
+    Assert-True ($scanRes.Count -eq 1) "Sandbox scan returned 1 result"
+    Assert-True ($scanRes[0].Status -eq "ResidualsOnly") "Detected status is ResidualsOnly"
+    Assert-True ($scanRes[0].Residuals.Count -eq 1 -and $scanRes[0].ResidualBytes -eq 10240) "Detected residual folder & exact size"
+    Assert-True ($scanRes[0].Configs.Count -eq 1) "Detected config file .mockrc"
+    Assert-True ($scanRes[0].TerminalProfiles.Count -eq 1) "Detected mock Windows Terminal WSL profile"
+    Assert-True ($scanRes[0].VsCodeExtensions.Count -eq 1) "Detected mock VS Code extension"
+
+    $selection = @([PSCustomObject]@{
+        TargetId = "mocktool"
+        Scopes   = @("residuals", "configs", "integrations")
+    })
+    $backupRoot = Join-Path $sandbox "backups"
+
+    # DryRun must not alter anything
+    $drySummary = Invoke-DevCleanRemoval -Selections $selection -ScanResults $scanRes -Options @{
+        DryRun             = $true
+        CreateRestorePoint = $false
+        BackupConfigs      = $true
+        BackupRoot         = $backupRoot
+    } -ProjectRoot $ProjectRoot -LogCallback $silentLog -ExtraContext $ctx
+
+    Assert-True ($drySummary.DryRun -eq $true) "DryRun flag preserved in summary"
+    Assert-True (Test-Path -LiteralPath $resDir) "DryRun did NOT delete residual folder"
+    Assert-True (Test-Path -LiteralPath $cfgFile) "DryRun did NOT delete config file"
+    Assert-True (-not (Test-Path -LiteralPath $backupRoot)) "DryRun did NOT create backup directory"
+
+    # Live Removal against sandbox
+    $liveSummary = Invoke-DevCleanRemoval -Selections $selection -ScanResults $scanRes -Options @{
+        DryRun             = $false
+        CreateRestorePoint = $false
+        BackupConfigs      = $true
+        BackupRoot         = $backupRoot
+    } -ProjectRoot $ProjectRoot -LogCallback $silentLog -ExtraContext $ctx
+
+    Assert-True (-not (Test-Path -LiteralPath $resDir)) "Live cleanup deleted residual folder"
+    Assert-True (-not (Test-Path -LiteralPath $cfgFile)) "Live cleanup deleted .mockrc config"
+    Assert-True ($liveSummary.TotalBytesFreed -ge 10240) "Live cleanup reported >= 10,240 bytes freed"
+
+    $updatedWt = Get-Content -LiteralPath $mockWtPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert-True (@($updatedWt.profiles.list).Count -eq 1 -and $updatedWt.profiles.list[0].name -eq "Windows PowerShell") "Removed Ubuntu profile while keeping Windows PowerShell intact"
+
+    $restoreScript = Join-Path $liveSummary.BackupFolder "Restore-Backup.ps1"
+    Assert-True (Test-Path -LiteralPath $restoreScript) "Generated Restore-Backup.ps1 rollback helper"
+
+    # Execute generated rollback script and verify restoration
+    & $restoreScript | Out-Null
+    Assert-True (Test-Path -LiteralPath $cfgFile) "Restore-Backup.ps1 restored .mockrc"
+    $restoredWt = Get-Content -LiteralPath $mockWtPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    Assert-True (@($restoredWt.profiles.list).Count -eq 2) "Restore-Backup.ps1 restored Windows Terminal settings.json"
+
+    # ------------------------------------------------------------------
+    # 5. Polyglot HandlerRunner Tests (CMD & PowerShell)
+    # ------------------------------------------------------------------
+    Write-Host "`n[5] Polyglot HandlerRunner (CMD + PowerShell)" -ForegroundColor White
+    $cmdHandlerPath = Join-Path $sandbox "test_handler.cmd"
+    Set-Content -LiteralPath $cmdHandlerPath -Value '@echo {"Success":true,"AppInstalled":false,"Details":["CMD handler responded cleanly"]}' -Encoding ASCII
+
+    $cmdTarget = [PSCustomObject]@{
+        id      = "cmdtest"
+        handler = [PSCustomObject]@{ type = "cmd"; path = $cmdHandlerPath }
+    }
+    $cmdOut = Invoke-DevCleanHandler -Target $cmdTarget -Action "detect" -ProjectRoot $ProjectRoot -LogCallback $silentLog
+    Assert-True ($null -ne $cmdOut -and $cmdOut.Success -eq $true) "CMD polyglot handler executed and returned valid JSON"
+
+    # ------------------------------------------------------------------
+    # 6. WPF XAML Load & Named Controls Verification
+    # ------------------------------------------------------------------
+    Write-Host "`n[6] WPF XAML Parsing & Named Controls" -ForegroundColor White
+    Add-Type -AssemblyName PresentationFramework
+    $xamlPath = Join-Path $ProjectRoot "ui\MainWindow.xaml"
+    $xamlRaw = Get-Content -LiteralPath $xamlPath -Raw -Encoding UTF8
+    $xmlReader = New-Object System.Xml.XmlNodeReader ([xml]$xamlRaw)
+    $win = [Windows.Markup.XamlReader]::Load($xmlReader)
+    Assert-True ($null -ne $win) "MainWindow.xaml loaded cleanly via XamlReader"
+
+    $requiredControls = @(
+        "PrivilegeBadge", "PrivilegeBadgeText", "ElevateButton", "RescanButton",
+        "SearchBox", "SearchPlaceholder", "DetectedOnlyCheck", "SelectAllDetectedBtn",
+        "ClearSelectionBtn", "TargetsPanel", "SummarySelectedCount", "SummaryScopesCount",
+        "SummaryReclaimSize", "RestorePointCheck", "RestorePointHint", "ConfigBackupCheck",
+        "PreviewDryRunBtn", "CleanSelectedBtn", "StatusText", "ActionProgress",
+        "OpenBackupsBtn", "ClearLogBtn", "LogConsole"
+    )
+    $missing = @($requiredControls | Where-Object { $null -eq $win.FindName($_) })
+    Assert-True ($missing.Count -eq 0) "All $($requiredControls.Count) named XAML controls found (missing: $($missing -join ', '))"
+
+} finally {
+    if (Test-Path -LiteralPath $sandbox) {
+        Remove-Item -LiteralPath $sandbox -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+Write-Host ""
+Write-Host "=== Results: $($script:Passed) passed, $($script:Failed) failed ===" -ForegroundColor $(if ($script:Failed -eq 0) { "Green" } else { "Red" })
+if ($script:Failed -gt 0) { exit 1 }
+exit 0

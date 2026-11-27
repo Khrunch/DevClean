@@ -1,0 +1,311 @@
+#Requires -Version 5.1
+Set-StrictMode -Version Latest
+
+if (-not ("DevClean.FastDiskScanner" -as [type])) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.IO;
+using System.Collections.Generic;
+
+namespace DevClean
+{
+    public static class FastDiskScanner
+    {
+        public static long GetPathSize(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return 0;
+
+            try
+            {
+                if (File.Exists(path))
+                {
+                    return new FileInfo(path).Length;
+                }
+
+                if (!Directory.Exists(path))
+                {
+                    return 0;
+                }
+
+                long total = 0;
+                var stack = new Stack<string>();
+                stack.Push(path);
+
+                while (stack.Count > 0)
+                {
+                    string currentDir = stack.Pop();
+                    try
+                    {
+                        var dirInfo = new DirectoryInfo(currentDir);
+                        if ((dirInfo.Attributes & FileAttributes.ReparsePoint) != 0)
+                        {
+                            continue;
+                        }
+
+                        foreach (string file in Directory.EnumerateFiles(currentDir))
+                        {
+                            try
+                            {
+                                total += new FileInfo(file).Length;
+                            }
+                            catch { }
+                        }
+
+                        foreach (string subDir in Directory.EnumerateDirectories(currentDir))
+                        {
+                            stack.Push(subDir);
+                        }
+                    }
+                    catch { }
+                }
+
+                return total;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+    }
+}
+"@ -Language CSharp -ErrorAction Stop
+}
+
+function Get-DevCleanRoot {
+    param([string]$FallbackRoot)
+    if ($FallbackRoot -and (Test-Path -LiteralPath $FallbackRoot)) {
+        return (Resolve-Path -LiteralPath $FallbackRoot).Path
+    }
+    return (Split-Path -Parent $PSScriptRoot)
+}
+
+function Write-DevCleanLog {
+    param(
+        [ValidateSet("INFO", "SCAN", "BACKUP", "DRY-RUN", "REMOVE", "OK", "WARN", "ERR")]
+        [string]$Level = "INFO",
+        [string]$Message,
+        [scriptblock]$LogCallback
+    )
+
+    $timestamp = Get-Date -Format "HH:mm:ss"
+    $line = "[$timestamp] [$Level] $Message"
+
+    if ($null -ne $LogCallback) {
+        & $LogCallback $Level $line $Message
+    } else {
+        switch ($Level) {
+            "ERR"     { Write-Host $line -ForegroundColor Red }
+            "WARN"    { Write-Host $line -ForegroundColor Yellow }
+            "OK"      { Write-Host $line -ForegroundColor Green }
+            "DRY-RUN" { Write-Host $line -ForegroundColor Cyan }
+            default   { Write-Host $line }
+        }
+    }
+}
+
+function Test-IsAdministrator {
+    try {
+        $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+        return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+    } catch {
+        return $false
+    }
+}
+
+function Start-DevCleanElevated {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ScriptPath,
+        [string[]]$ExtraArguments = @()
+    )
+
+    $psExe = (Get-Process -Id $PID).Path
+    if (-not $psExe) { $psExe = "powershell.exe" }
+
+    $argList = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-File", "`"$ScriptPath`"")
+    if ($ExtraArguments -and $ExtraArguments.Count -gt 0) {
+        $argList += $ExtraArguments
+    }
+
+    Start-Process -FilePath $psExe -Verb RunAs -ArgumentList ($argList -join " ")
+}
+
+function Get-DevCleanTargets {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ConfigPath
+    )
+
+    if (-not (Test-Path -LiteralPath $ConfigPath)) {
+        throw "Target catalog not found at: $ConfigPath"
+    }
+
+    $raw = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8
+    $parsed = $raw | ConvertFrom-Json
+    if (-not $parsed -or -not $parsed.targets) {
+        throw "Invalid targets.json schema: missing 'targets' array."
+    }
+
+    return @($parsed.targets)
+}
+
+function Expand-DevCleanPath {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $null }
+    $expanded = [Environment]::ExpandEnvironmentVariables($Path)
+    return $expanded.TrimEnd('\')
+}
+
+function Resolve-DevCleanPathMatches {
+    param([string]$Pattern)
+
+    $expanded = Expand-DevCleanPath -Path $Pattern
+    if ([string]::IsNullOrWhiteSpace($expanded)) { return @() }
+    if ($expanded -match "%[^%]+%") { return @() }
+
+    $results = New-Object System.Collections.ArrayList
+
+    if ($expanded -match '[\*\?]') {
+        $parent = Split-Path -Parent $expanded
+        $leaf = Split-Path -Leaf $expanded
+        try {
+            if ($parent -and (Test-Path -LiteralPath $parent -ErrorAction Stop)) {
+                $matches = @(Get-ChildItem -LiteralPath $parent -Filter $leaf -Force -ErrorAction SilentlyContinue)
+                foreach ($m in $matches) {
+                    [void]$results.Add($m.FullName)
+                }
+            }
+        } catch { }
+    } else {
+        try {
+            if (Test-Path -LiteralPath $expanded -ErrorAction Stop) {
+                [void]$results.Add($expanded)
+            }
+        } catch { }
+    }
+
+    return @($results)
+}
+
+function Get-PathSizeBytes {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return [long]0 }
+    return [DevClean.FastDiskScanner]::GetPathSize($Path)
+}
+
+function Format-ByteSize {
+    param([long]$Bytes)
+    if ($Bytes -le 0) { return "0 B" }
+    if ($Bytes -lt 1KB) { return "$Bytes B" }
+    if ($Bytes -lt 1MB) { return ("{0:N1} KB" -f ($Bytes / 1KB)) }
+    if ($Bytes -lt 1GB) { return ("{0:N1} MB" -f ($Bytes / 1MB)) }
+    return ("{0:N2} GB" -f ($Bytes / 1GB))
+}
+
+function Test-IsSafeDeletePath {
+    param([string]$Path)
+
+    if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
+    if ($Path -match "%[^%]+%") { return $false }
+
+    try {
+        $fullPath = [System.IO.Path]::GetFullPath($Path).TrimEnd('\')
+    } catch {
+        return $false
+    }
+
+    # Block drive roots like C: or C:\
+    if ($fullPath -match '^[A-Za-z]:$') { return $false }
+
+    $lower = $fullPath.ToLowerInvariant()
+
+    # Block anything inside Windows directory
+    $winDir = [Environment]::GetFolderPath("Windows").TrimEnd('\').ToLowerInvariant()
+    if ($lower -eq $winDir -or $lower.StartsWith("$winDir\")) { return $false }
+
+    $protectedExact = @(
+        "c:\program files",
+        "c:\program files (x86)",
+        "c:\programdata",
+        "c:\users",
+        "c:\users\public",
+        $env:USERPROFILE.TrimEnd('\').ToLowerInvariant(),
+        $env:APPDATA.TrimEnd('\').ToLowerInvariant(),
+        $env:LOCALAPPDATA.TrimEnd('\').ToLowerInvariant(),
+        (Join-Path $env:LOCALAPPDATA "Packages").ToLowerInvariant(),
+        (Join-Path $env:LOCALAPPDATA "Programs").ToLowerInvariant(),
+        (Join-Path $env:LOCALAPPDATA "Microsoft").ToLowerInvariant(),
+        (Join-Path $env:LOCALAPPDATA "Temp").ToLowerInvariant(),
+        (Join-Path $env:USERPROFILE "Desktop").ToLowerInvariant(),
+        (Join-Path $env:USERPROFILE "Documents").ToLowerInvariant(),
+        (Join-Path $env:USERPROFILE "Downloads").ToLowerInvariant(),
+        (Join-Path $env:USERPROFILE "OneDrive").ToLowerInvariant()
+    )
+
+    if ($protectedExact -contains $lower) { return $false }
+
+    # Require reasonable path depth: e.g. C:\A\B (at least 3 parts), unless parent is ProgramData / Program Files
+    $segments = @($fullPath.Split('\') | Where-Object { $_ -ne "" })
+    if ($segments.Count -lt 3) { return $false }
+
+    $parentLower = (Split-Path -Parent $fullPath).TrimEnd('\').ToLowerInvariant()
+    if ($segments.Count -eq 3) {
+        $allowedDepth3Parents = @(
+            "c:\program files",
+            "c:\program files (x86)",
+            "c:\programdata",
+            $env:USERPROFILE.TrimEnd('\').ToLowerInvariant()
+        )
+        # Also allow temp test sandboxes like C:\Users\...\AppData\Local\Temp\... (which have depth > 3 anyway)
+        if ($allowedDepth3Parents -notcontains $parentLower) {
+            return $false
+        }
+    }
+
+    return $true
+}
+
+function Get-WindowsTerminalSettingsPath {
+    param([string]$OverridePath)
+
+    if ($OverridePath -and (Test-Path -LiteralPath $OverridePath)) {
+        return $OverridePath
+    }
+
+    $candidates = @(
+        (Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"),
+        (Join-Path $env:LOCALAPPDATA "Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json"),
+        (Join-Path $env:LOCALAPPDATA "Microsoft\Windows Terminal\settings.json")
+    )
+
+    foreach ($c in $candidates) {
+        if (Test-Path -LiteralPath $c) {
+            return $c
+        }
+    }
+
+    return $null
+}
+
+function Get-VsCodeExtensionsRoot {
+    param([string]$OverridePath)
+    if ($OverridePath) { return $OverridePath }
+    return (Join-Path $env:USERPROFILE ".vscode\extensions")
+}
+
+function Get-OptionalProperty {
+    param(
+        [object]$Object,
+        [string]$Name,
+        [object]$Default = $null
+    )
+    if ($null -eq $Object) { return $Default }
+    if ($Object -is [hashtable]) {
+        if ($Object.ContainsKey($Name)) { return $Object[$Name] }
+        return $Default
+    }
+    $prop = $Object.PSObject.Properties[$Name]
+    if ($null -ne $prop) { return $prop.Value }
+    return $Default
+}
