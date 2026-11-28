@@ -15,50 +15,56 @@ function Build-InspectText {
 
     $sb = New-Object System.Text.StringBuilder
 
-    if ($Scan.Apps.Count -gt 0 -or $Scan.AppxPackages.Count -gt 0 -or $Scan.ExtraDetails.Count -gt 0) {
+    $appsCount = Get-SafeCount -Collection $Scan.Apps
+    $appxCount = Get-SafeCount -Collection $Scan.AppxPackages
+    $extraCount = Get-SafeCount -Collection $Scan.ExtraDetails
+    if ($appsCount -gt 0 -or $appxCount -gt 0 -or $extraCount -gt 0) {
         [void]$sb.AppendLine("[Applications & Runtimes]")
         foreach ($a in @($Scan.Apps)) {
-            [void]$sb.AppendLine("  * $($a.DisplayName) $($a.DisplayVersion)")
+            if ($null -ne $a) { [void]$sb.AppendLine("  * $($a.DisplayName) $($a.DisplayVersion)") }
         }
         foreach ($pkg in @($Scan.AppxPackages)) {
-            [void]$sb.AppendLine("  * Store App: $($pkg.Name)")
+            if ($null -ne $pkg) { [void]$sb.AppendLine("  * Store App: $($pkg.Name)") }
         }
         foreach ($d in @($Scan.ExtraDetails)) {
-            [void]$sb.AppendLine("  * $d")
+            if ($null -ne $d) { [void]$sb.AppendLine("  * $d") }
         }
         [void]$sb.AppendLine("")
     }
 
-    if ($Scan.Residuals.Count -gt 0) {
+    if ((Get-SafeCount -Collection $Scan.Residuals) -gt 0) {
         [void]$sb.AppendLine("[AppData, Caches & Residual Files]")
         foreach ($r in @($Scan.Residuals)) {
-            [void]$sb.AppendLine("  * $($r.Path)  ($($r.FormattedSize))")
+            if ($null -ne $r) { [void]$sb.AppendLine("  * $($r.Path)  ($($r.FormattedSize))") }
         }
         [void]$sb.AppendLine("")
     }
 
-    if ($Scan.Configs.Count -gt 0) {
+    if ((Get-SafeCount -Collection $Scan.Configs) -gt 0) {
         [void]$sb.AppendLine("[User Configs & Dotfiles]")
         foreach ($c in @($Scan.Configs)) {
-            [void]$sb.AppendLine("  * $($c.Path)  ($($c.FormattedSize))")
+            if ($null -ne $c) { [void]$sb.AppendLine("  * $($c.Path)  ($($c.FormattedSize))") }
         }
         [void]$sb.AppendLine("")
     }
 
-    $intTotal = $Scan.PathEntries.Count + $Scan.EnvVars.Count + $Scan.TerminalProfiles.Count + $Scan.VsCodeExtensions.Count
+    $intTotal = (Get-SafeCount -Collection $Scan.PathEntries) +
+                (Get-SafeCount -Collection $Scan.EnvVars) +
+                (Get-SafeCount -Collection $Scan.TerminalProfiles) +
+                (Get-SafeCount -Collection $Scan.VsCodeExtensions)
     if ($intTotal -gt 0) {
         [void]$sb.AppendLine("[PATH, Env Vars & Integrations]")
         foreach ($pe in @($Scan.PathEntries)) {
-            [void]$sb.AppendLine("  * PATH [$($pe.Scope)]: $($pe.Value)")
+            if ($null -ne $pe) { [void]$sb.AppendLine("  * PATH [$($pe.Scope)]: $($pe.Value)") }
         }
         foreach ($ev in @($Scan.EnvVars)) {
-            [void]$sb.AppendLine("  * ENV [$($ev.Scope)]: $($ev.Name)=$($ev.Value)")
+            if ($null -ne $ev) { [void]$sb.AppendLine("  * ENV [$($ev.Scope)]: $($ev.Name)=$($ev.Value)") }
         }
         foreach ($tp in @($Scan.TerminalProfiles)) {
-            [void]$sb.AppendLine("  * Windows Terminal Profile: $($tp.Name)")
+            if ($null -ne $tp) { [void]$sb.AppendLine("  * Windows Terminal Profile: $($tp.Name)") }
         }
         foreach ($vx in @($Scan.VsCodeExtensions)) {
-            [void]$sb.AppendLine("  * VS Code Extension: $($vx.ExtensionId)")
+            if ($null -ne $vx) { [void]$sb.AppendLine("  * VS Code Extension: $($vx.ExtensionId)") }
         }
     }
 
@@ -74,7 +80,8 @@ function Start-DevCleanGui {
         [Parameter(Mandatory = $true)]
         [string]$ProjectRoot,
         [Parameter(Mandatory = $true)]
-        [string]$ConfigPath
+        [string]$ConfigPath,
+        [switch]$AutoCloseAfterScan
     )
 
     $xamlPath = Join-Path $ProjectRoot "ui\MainWindow.xaml"
@@ -93,7 +100,7 @@ function Start-DevCleanGui {
     $rescanButton         = $window.FindName("RescanButton")
     $searchBox            = $window.FindName("SearchBox")
     $searchPlaceholder    = $window.FindName("SearchPlaceholder")
-    $detectedOnlyCheck    = $window.FindName("DetectedOnlyCheck")
+    $detectedCountLabel   = $window.FindName("DetectedCountLabel")
     $selectAllDetectedBtn = $window.FindName("SelectAllDetectedBtn")
     $clearSelectionBtn    = $window.FindName("ClearSelectionBtn")
     $targetsPanel         = $window.FindName("TargetsPanel")
@@ -117,6 +124,7 @@ function Start-DevCleanGui {
         ConfigPath  = $ConfigPath
         ScanResults = @()
         CardRefs    = @()
+        UiErrors    = (New-Object System.Collections.ArrayList)
         IsBusy      = $false
         LogQueue    = (New-Object "System.Collections.Concurrent.ConcurrentQueue[string]")
         EventQueue  = (New-Object "System.Collections.Concurrent.ConcurrentQueue[hashtable]")
@@ -181,23 +189,31 @@ function Start-DevCleanGui {
     }
 
     $updateSummary = {
-        $sels = & $getSelections
+        $sels = @(& $getSelections)
+        $selCount = Get-SafeCount -Collection $sels
         $scopeTotal = 0
         [long]$bytesTotal = 0
 
         foreach ($s in $sels) {
-            $scopeTotal += $s.Scopes.Count
-            if ($s.Scopes -contains "residuals") { $bytesTotal += $s.Scan.ResidualBytes }
-            if ($s.Scopes -contains "configs")   { $bytesTotal += $s.Scan.ConfigBytes }
+            if ($null -eq $s) { continue }
+            $scopesArr = @($s.Scopes)
+            $scopeTotal += Get-SafeCount -Collection $scopesArr
+            if ($scopesArr -contains "residuals") { $bytesTotal += $s.Scan.ResidualBytes }
+            if ($scopesArr -contains "configs")   { $bytesTotal += $s.Scan.ConfigBytes }
         }
 
-        $summarySelectedCount.Text = [string]$sels.Count
+        $summarySelectedCount.Text = [string]$selCount
         $summaryScopesCount.Text = [string]$scopeTotal
         $summaryReclaimSize.Text = Format-ByteSize -Bytes $bytesTotal
 
-        $canRun = (-not $state.IsBusy) -and ($sels.Count -gt 0)
+        $canRun = (-not $state.IsBusy) -and ($selCount -gt 0)
         $previewDryRunBtn.IsEnabled = $canRun
         $cleanSelectedBtn.IsEnabled = $canRun
+        $cleanSelectedBtn.Content = if ($selCount -gt 0) {
+            "Delete Selected ($selCount)"
+        } else {
+            "Delete Selected Items"
+        }
     }
 
     $applyFilter = {
@@ -207,9 +223,11 @@ function Start-DevCleanGui {
         } else {
             [System.Windows.Visibility]::Collapsed
         }
-        $onlyDetected = [bool]$detectedOnlyCheck.IsChecked
 
+        $visibleCount = 0
+        $totalPresent = Get-SafeCount -Collection $state.CardRefs
         foreach ($card in @($state.CardRefs)) {
+            if ($null -eq $card) { continue }
             $scan = $card.Scan
             $matchesText = [string]::IsNullOrEmpty($q) -or
                 ($scan.Name.ToLowerInvariant().Contains($q)) -or
@@ -217,12 +235,18 @@ function Start-DevCleanGui {
                 ($scan.Category.ToLowerInvariant().Contains($q)) -or
                 ($scan.Description.ToLowerInvariant().Contains($q))
 
-            $matchesStatus = (-not $onlyDetected) -or ($scan.Status -ne "Clean")
-            $card.RootBorder.Visibility = if ($matchesText -and $matchesStatus) {
-                [System.Windows.Visibility]::Visible
+            if ($matchesText) {
+                $card.RootBorder.Visibility = [System.Windows.Visibility]::Visible
+                $visibleCount++
             } else {
-                [System.Windows.Visibility]::Collapsed
+                $card.RootBorder.Visibility = [System.Windows.Visibility]::Collapsed
             }
+        }
+
+        if ([string]::IsNullOrEmpty($q)) {
+            $detectedCountLabel.Text = "$totalPresent present"
+        } else {
+            $detectedCountLabel.Text = "$visibleCount of $totalPresent shown"
         }
     }
 
@@ -230,8 +254,46 @@ function Start-DevCleanGui {
         param([object[]]$ScanResults)
         $targetsPanel.Children.Clear()
         $cardList = New-Object System.Collections.ArrayList
+        $presentResults = @($ScanResults | Where-Object { $null -ne $_ -and $_.Status -ne "Clean" })
 
-        foreach ($scan in @($ScanResults)) {
+        if ((Get-SafeCount -Collection $presentResults) -eq 0) {
+            $emptyCard = New-Object System.Windows.Controls.Border
+            $emptyCard.Background = New-BrushFromHex "#1E293B"
+            $emptyCard.BorderBrush = New-BrushFromHex "#334155"
+            $emptyCard.BorderThickness = New-Object System.Windows.Thickness(1)
+            $emptyCard.CornerRadius = New-Object System.Windows.CornerRadius(8)
+            $emptyCard.Padding = New-Object System.Windows.Thickness(24, 28, 24, 28)
+
+            $emptyStack = New-Object System.Windows.Controls.StackPanel
+            $emptyStack.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Center
+
+            $emptyTitle = New-Object System.Windows.Controls.TextBlock
+            $emptyTitle.Text = "System Clean"
+            $emptyTitle.FontSize = 16
+            $emptyTitle.FontWeight = [System.Windows.FontWeights]::SemiBold
+            $emptyTitle.Foreground = New-BrushFromHex "#86EFAC"
+            $emptyTitle.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Center
+
+            $emptySub = New-Object System.Windows.Controls.TextBlock
+            $emptySub.Text = "No supported development tools or residual files were detected on this machine."
+            $emptySub.FontSize = 12.5
+            $emptySub.Foreground = New-BrushFromHex "#94A3B8"
+            $emptySub.Margin = New-Object System.Windows.Thickness(0, 6, 0, 0)
+            $emptySub.TextWrapping = [System.Windows.TextWrapping]::Wrap
+            $emptySub.HorizontalAlignment = [System.Windows.HorizontalAlignment]::Center
+
+            $emptyStack.Children.Add($emptyTitle) | Out-Null
+            $emptyStack.Children.Add($emptySub) | Out-Null
+            $emptyCard.Child = $emptyStack
+            $targetsPanel.Children.Add($emptyCard) | Out-Null
+
+            $state.CardRefs = @()
+            & $applyFilter
+            & $updateSummary
+            return
+        }
+
+        foreach ($scan in $presentResults) {
             $cardBorder = New-Object System.Windows.Controls.Border
             $cardBorder.Background = New-BrushFromHex "#1E293B"
             $cardBorder.BorderBrush = New-BrushFromHex "#334155"
@@ -337,10 +399,15 @@ function Start-DevCleanGui {
             $scopeWrap = New-Object System.Windows.Controls.WrapPanel
             $scopeWrap.Margin = New-Object System.Windows.Thickness(25, 0, 0, 8)
 
-            $appCount = $scan.Apps.Count + $scan.AppxPackages.Count + $(if ($scan.HasApp -and $scan.Apps.Count -eq 0 -and $scan.AppxPackages.Count -eq 0) { 1 } else { 0 })
-            $resCount = $scan.Residuals.Count
-            $cfgCount = $scan.Configs.Count
-            $intCount = $scan.PathEntries.Count + $scan.EnvVars.Count + $scan.TerminalProfiles.Count + $scan.VsCodeExtensions.Count
+            $appsCount = Get-SafeCount -Collection $scan.Apps
+            $appxCount = Get-SafeCount -Collection $scan.AppxPackages
+            $appCount = $appsCount + $appxCount + $(if ($scan.HasApp -and $appsCount -eq 0 -and $appxCount -eq 0) { 1 } else { 0 })
+            $resCount = Get-SafeCount -Collection $scan.Residuals
+            $cfgCount = Get-SafeCount -Collection $scan.Configs
+            $intCount = (Get-SafeCount -Collection $scan.PathEntries) +
+                        (Get-SafeCount -Collection $scan.EnvVars) +
+                        (Get-SafeCount -Collection $scan.TerminalProfiles) +
+                        (Get-SafeCount -Collection $scan.VsCodeExtensions)
 
             $appCheck = New-Object System.Windows.Controls.CheckBox
             $appCheck.Content = "Uninstall App ($appCount)"
@@ -515,8 +582,8 @@ function Start-DevCleanGui {
         param([bool]$IsDryRun)
         if ($state.IsBusy) { return }
 
-        $sels = & $getSelections
-        if ($sels.Count -eq 0) { return }
+        $sels = @(& $getSelections)
+        if ((Get-SafeCount -Collection $sels) -eq 0) { return }
 
         if (-not $IsDryRun) {
             $summaryLines = New-Object System.Collections.ArrayList
@@ -564,7 +631,7 @@ function Start-DevCleanGui {
                 $logCb = { param($lvl, $line, $msg) $logQ.Enqueue($line) }
                 $progCb = { param($pct, $msg) $evtQ.Enqueue(@{ Type = "Progress"; Percent = $pct; Message = $msg }) }
 
-                $summary = Invoke-DevCleanRemoval -Selections $selections -ScanResults $scanRes -Options $options -ProjectRoot $root -LogCallback $logCb -ProgressCallback $progCb
+                $summary = Invoke-DevCleanRemoval -Selections @($selections) -ScanResults @($scanRes) -Options $options -ProjectRoot $root -LogCallback $logCb -ProgressCallback $progCb
                 $evtQ.Enqueue(@{ Type = "RemovalComplete"; Summary = $summary })
             } catch {
                 $logQ.Enqueue("[ERR] Execution failed: $($_.Exception.Message)")
@@ -580,58 +647,100 @@ function Start-DevCleanGui {
     $timer = New-Object System.Windows.Threading.DispatcherTimer
     $timer.Interval = [TimeSpan]::FromMilliseconds(80)
     $timer.Add_Tick({
-        $line = $null
-        while ($state.LogQueue.TryDequeue([ref]$line)) {
-            & $appendLog $line
-        }
+        try {
+            $line = $null
+            while ($state.LogQueue.TryDequeue([ref]$line)) {
+                & $appendLog $line
+            }
 
-        $evt = $null
-        while ($state.EventQueue.TryDequeue([ref]$evt)) {
-            switch ($evt.Type) {
-                "Progress" {
-                    $actionProgress.IsIndeterminate = $false
-                    $actionProgress.Value = $evt.Percent
-                    $statusText.Text = $evt.Message
-                }
-                "ScanComplete" {
-                    if ($state.ActivePS) {
-                        try { $state.ActivePS.EndInvoke($state.ActiveAsync) | Out-Null } catch { }
-                        try { $state.ActivePS.Runspace.Close(); $state.ActivePS.Dispose() } catch { }
-                        $state.ActivePS = $null
+            $evt = $null
+            while ($state.EventQueue.TryDequeue([ref]$evt)) {
+                switch ($evt.Type) {
+                    "Progress" {
+                        $actionProgress.IsIndeterminate = $false
+                        $actionProgress.Value = $evt.Percent
+                        $statusText.Text = $evt.Message
                     }
-                    $state.ScanResults = @($evt.Results)
-                    $actionProgress.IsIndeterminate = $false
-                    $actionProgress.Value = 100
-                    & $setBusyState $false "Scan complete. Select items to preview or clean."
-                    & $renderCards $state.ScanResults
-                }
-                "RemovalComplete" {
-                    if ($state.ActivePS) {
-                        try { $state.ActivePS.EndInvoke($state.ActiveAsync) | Out-Null } catch { }
-                        try { $state.ActivePS.Runspace.Close(); $state.ActivePS.Dispose() } catch { }
-                        $state.ActivePS = $null
+                    "ScanComplete" {
+                        if ($state.ActivePS) {
+                            try { $state.ActivePS.EndInvoke($state.ActiveAsync) | Out-Null } catch { }
+                            try { $state.ActivePS.Runspace.Close(); $state.ActivePS.Dispose() } catch { }
+                            $state.ActivePS = $null
+                        }
+                        $state.ScanResults = @($evt.Results)
+                        $actionProgress.IsIndeterminate = $false
+                        $actionProgress.Value = 100
+                        $presentCount = Get-SafeCount -Collection $state.ScanResults
+                        $doneMsg = if ($presentCount -eq 0) {
+                            "Scan complete. System is clean."
+                        } else {
+                            "Scan complete. $presentCount present suite(s) detected."
+                        }
+                        & $setBusyState $false $doneMsg
+                        & $renderCards $state.ScanResults
+                        if ($AutoCloseAfterScan) {
+                            $window.UpdateLayout()
+                            $delHeight = $cleanSelectedBtn.ActualHeight
+                            $delWidth = $cleanSelectedBtn.ActualWidth
+                            $prevHeight = $previewDryRunBtn.ActualHeight
+                            $delOrigin = $cleanSelectedBtn.TransformToAncestor($window).Transform((New-Object System.Windows.Point(0, 0)))
+                            $state["LayoutMetrics"] = [PSCustomObject]@{
+                                WindowHeight     = $window.ActualHeight
+                                DeleteBtnHeight  = $delHeight
+                                DeleteBtnWidth   = $delWidth
+                                DeleteBtnBottom  = ($delOrigin.Y + $delHeight)
+                                PreviewBtnHeight = $prevHeight
+                            }
+
+                            # Exercise selecting first card to verify delete button enables and updates label
+                            $firstCard = @($state.CardRefs) | Select-Object -First 1
+                            if ($null -ne $firstCard) {
+                                $firstCard.MasterCheck.IsChecked = $true
+                                $state["DeleteBtnEnabledOnSelect"] = [bool]$cleanSelectedBtn.IsEnabled
+                                $state["DeleteBtnLabelOnSelect"] = [string]$cleanSelectedBtn.Content
+                            }
+                            $window.Close()
+                        }
                     }
-                    $sum = $evt.Summary
-                    $actionProgress.IsIndeterminate = $false
-                    $actionProgress.Value = 100
-                    if ($sum.DryRun) {
-                        & $setBusyState $false "Dry run complete ($($sum.TotalRemovedCount) items previewed, $($sum.FormattedBytes))."
+                    "RemovalComplete" {
+                        if ($state.ActivePS) {
+                            try { $state.ActivePS.EndInvoke($state.ActiveAsync) | Out-Null } catch { }
+                            try { $state.ActivePS.Runspace.Close(); $state.ActivePS.Dispose() } catch { }
+                            $state.ActivePS = $null
+                        }
+                        $sum = $evt.Summary
+                        $actionProgress.IsIndeterminate = $false
+                        $actionProgress.Value = 100
+                        if ($sum.DryRun) {
+                            & $setBusyState $false "Dry run complete ($($sum.TotalRemovedCount) items previewed, $($sum.FormattedBytes))."
+                            & $updateSummary
+                        } else {
+                            & $setBusyState $false "Cleanup finished ($($sum.FormattedBytes) freed). Rescanning..."
+                            & $startAsyncScan
+                        }
+                    }
+                    "Error" {
+                        if ($state.ActivePS) {
+                            try { $state.ActivePS.Runspace.Close(); $state.ActivePS.Dispose() } catch { }
+                            $state.ActivePS = $null
+                        }
+                        $actionProgress.IsIndeterminate = $false
+                        $actionProgress.Value = 0
+                        & $setBusyState $false "Operation encountered an error. Check log below."
                         & $updateSummary
-                    } else {
-                        & $setBusyState $false "Cleanup finished ($($sum.FormattedBytes) freed). Rescanning..."
-                        & $startAsyncScan
+                        if ($AutoCloseAfterScan) {
+                            [void]$state.UiErrors.Add($evt.Message)
+                            $window.Close()
+                        }
                     }
                 }
-                "Error" {
-                    if ($state.ActivePS) {
-                        try { $state.ActivePS.Runspace.Close(); $state.ActivePS.Dispose() } catch { }
-                        $state.ActivePS = $null
-                    }
-                    $actionProgress.IsIndeterminate = $false
-                    $actionProgress.Value = 0
-                    & $setBusyState $false "Operation encountered an error. Check log below."
-                    & $updateSummary
-                }
+            }
+        } catch {
+            $errMsg = $_.Exception.Message
+            [void]$state.UiErrors.Add($errMsg)
+            & $appendLog "[ERR] UI update failed: $errMsg"
+            if ($AutoCloseAfterScan) {
+                $window.Close()
             }
         }
     })
@@ -649,12 +758,10 @@ function Start-DevCleanGui {
 
     $rescanButton.Add_Click({ & $startAsyncScan })
     $searchBox.Add_TextChanged({ & $applyFilter })
-    $detectedOnlyCheck.Add_Checked({ & $applyFilter })
-    $detectedOnlyCheck.Add_Unchecked({ & $applyFilter })
 
     $selectAllDetectedBtn.Add_Click({
         foreach ($c in @($state.CardRefs)) {
-            if ($c.RootBorder.Visibility -eq [System.Windows.Visibility]::Visible -and $c.MasterCheck.IsEnabled) {
+            if ($null -ne $c -and $c.RootBorder.Visibility -eq [System.Windows.Visibility]::Visible -and $c.MasterCheck.IsEnabled) {
                 $c.MasterCheck.IsChecked = $true
             }
         }
@@ -662,7 +769,7 @@ function Start-DevCleanGui {
 
     $clearSelectionBtn.Add_Click({
         foreach ($c in @($state.CardRefs)) {
-            $c.MasterCheck.IsChecked = $false
+            if ($null -ne $c) { $c.MasterCheck.IsChecked = $false }
         }
     })
 
@@ -691,4 +798,15 @@ function Start-DevCleanGui {
     })
 
     $null = $window.ShowDialog()
+
+    if ($AutoCloseAfterScan) {
+        return [PSCustomObject]@{
+            ScanCount                = Get-SafeCount -Collection $state.ScanResults
+            CardCount                = Get-SafeCount -Collection $state.CardRefs
+            UiErrors                 = @($state.UiErrors)
+            LayoutMetrics            = Get-OptionalProperty -Object $state -Name "LayoutMetrics"
+            DeleteBtnEnabledOnSelect = [bool](Get-OptionalProperty -Object $state -Name "DeleteBtnEnabledOnSelect" -Default $false)
+            DeleteBtnLabelOnSelect   = [string](Get-OptionalProperty -Object $state -Name "DeleteBtnLabelOnSelect" -Default "")
+        }
+    }
 }

@@ -179,7 +179,7 @@ function Invoke-GenericAppUninstall {
 
     # 3. Winget uninstall for configured IDs if installed apps were detected
     $winget = Get-Command winget -ErrorAction SilentlyContinue
-    if ($winget -and $ScanResult.Apps.Count -gt 0 -and $appSection) {
+    if ($winget -and (Get-SafeCount -Collection $ScanResult.Apps) -gt 0 -and $appSection) {
         foreach ($wgId in @(Get-OptionalProperty -Object $appSection -Name "wingetIds" -Default @())) {
             if ($DryRun) {
                 Write-DevCleanLog -Level "DRY-RUN" -Message "Would run: winget uninstall --id $wgId --silent --accept-source-agreements" -LogCallback $LogCallback
@@ -227,8 +227,9 @@ function Invoke-DevCleanRemoval {
     $backupConfigs = [bool](Get-OptionalProperty -Object $Options -Name "BackupConfigs" -Default $true)
     $backupRoot = Get-OptionalProperty -Object $Options -Name "BackupRoot"
 
+    $selectionCount = Get-SafeCount -Collection $Selections
     $modeLabel = if ($dryRun) { "DRY RUN (PREVIEW ONLY)" } else { "LIVE CLEANUP" }
-    Write-DevCleanLog -Level "INFO" -Message "=== Starting $modeLabel for $($Selections.Count) selected target(s) ===" -LogCallback $LogCallback
+    Write-DevCleanLog -Level "INFO" -Message "=== Starting $modeLabel for $selectionCount selected target(s) ===" -LogCallback $LogCallback
 
     $backupFolder = $null
     $restorePointResult = $null
@@ -249,7 +250,7 @@ function Invoke-DevCleanRemoval {
     $totalRemovedCount = 0
 
     $stepIndex = 0
-    $totalSteps = [Math]::Max(1, $Selections.Count)
+    $totalSteps = [Math]::Max(1, $selectionCount)
 
     foreach ($sel in $Selections) {
         $stepIndex++
@@ -327,9 +328,10 @@ function Invoke-DevCleanRemoval {
                 $totalRemovedCount++
             }
 
-            if ($scan.TerminalProfiles.Count -gt 0) {
-                $wtPath = $scan.TerminalProfiles[0].SettingsPath
-                $removedProfiles = Remove-WindowsTerminalProfiles -SettingsPath $wtPath -ProfilesToRemove $scan.TerminalProfiles -DryRun:$dryRun -LogCallback $LogCallback
+            $termProfiles = @($scan.TerminalProfiles)
+            if ((Get-SafeCount -Collection $termProfiles) -gt 0) {
+                $wtPath = $termProfiles[0].SettingsPath
+                $removedProfiles = Remove-WindowsTerminalProfiles -SettingsPath $wtPath -ProfilesToRemove $termProfiles -DryRun:$dryRun -LogCallback $LogCallback
                 $totalRemovedCount += $removedProfiles
             }
 

@@ -294,6 +294,14 @@ function Get-VsCodeExtensionsRoot {
     return (Join-Path $env:USERPROFILE ".vscode\extensions")
 }
 
+function Get-SafeCount {
+    param([object]$Collection)
+    if ($null -eq $Collection) { return 0 }
+    if ($Collection -is [string]) { return 1 }
+    if ($Collection -is [System.Collections.ICollection]) { return $Collection.Count }
+    return @($Collection).Count
+}
+
 function Get-OptionalProperty {
     param(
         [object]$Object,

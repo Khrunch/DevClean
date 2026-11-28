@@ -213,10 +213,50 @@ try {
     Assert-True ($null -ne $cmdOut -and $cmdOut.Success -eq $true) "CMD polyglot handler executed and returned valid JSON"
 
     # ------------------------------------------------------------------
-    # 6. WPF XAML Load & Named Controls Verification
+    # 6. StrictMode SafeCount, Present-Only Filter & GUI Startup Smoke Test
     # ------------------------------------------------------------------
-    Write-Host "`n[6] WPF XAML Parsing & Named Controls" -ForegroundColor White
-    Add-Type -AssemblyName PresentationFramework
+    Write-Host "`n[6] StrictMode SafeCount & Present-Only Detection" -ForegroundColor White
+    Assert-True ((Get-SafeCount -Collection $null) -eq 0) "Get-SafeCount handles `$null safely under StrictMode"
+    Assert-True ((Get-SafeCount -Collection @()) -eq 0) "Get-SafeCount handles empty array safely"
+    Assert-True ((Get-SafeCount -Collection ([PSCustomObject]@{ a = 1 })) -eq 1) "Get-SafeCount handles single scalar PSCustomObject safely"
+    Assert-True ((Get-SafeCount -Collection @("a", "b", "c")) -eq 3) "Get-SafeCount handles multi-element arrays"
+
+    $cleanTarget = [PSCustomObject]@{
+        id                  = "absenttool"
+        name                = "Absent Tool"
+        category            = "Test"
+        description         = "Should not be returned when clean"
+        requiresAdminForApp = $false
+        app                 = [PSCustomObject]@{ wingetIds = @(); uninstallDisplayNames = @(); appxPatterns = @(); processes = @(); services = @() }
+        residuals           = @(Join-Path $sandbox "does-not-exist")
+        configs             = @()
+        integrations        = [PSCustomObject]@{ pathPatterns = @(); envVars = @(); windowsTerminalSources = @(); windowsTerminalNames = @(); vsCodeExtensions = @() }
+    }
+    $presentOnlyScan = @(Invoke-DevCleanScan -Targets @($cleanTarget) -ProjectRoot $ProjectRoot -LogCallback $silentLog -ExtraContext $ctx)
+    Assert-True ((Get-SafeCount -Collection $presentOnlyScan) -eq 0) "Invoke-DevCleanScan omits Clean targets by default"
+    $withCleanScan = @(Invoke-DevCleanScan -Targets @($cleanTarget) -ProjectRoot $ProjectRoot -IncludeClean -LogCallback $silentLog -ExtraContext $ctx)
+    Assert-True ((Get-SafeCount -Collection $withCleanScan) -eq 1 -and $withCleanScan[0].Status -eq "Clean") "Invoke-DevCleanScan returns Clean targets only when -IncludeClean is passed"
+
+    # ------------------------------------------------------------------
+    # 7. WPF XAML Load, Build-InspectText & Real ShowDialog Startup Smoke Test
+    # ------------------------------------------------------------------
+    Write-Host "`n[7] WPF XAML Parsing, Build-InspectText & Live Startup Smoke Test" -ForegroundColor White
+    . (Join-Path $ProjectRoot "src\GuiController.ps1")
+
+    $scalarScan = [PSCustomObject]@{
+        Apps             = $null
+        AppxPackages     = $null
+        ExtraDetails     = "Single scalar detail"
+        Residuals        = [PSCustomObject]@{ Path = "C:\Fake\Path"; FormattedSize = "1.0 KB" }
+        Configs          = @()
+        PathEntries      = $null
+        EnvVars          = $null
+        TerminalProfiles = $null
+        VsCodeExtensions = $null
+    }
+    $inspectOut = Build-InspectText -Scan $scalarScan
+    Assert-True ($inspectOut -match "Single scalar detail" -and $inspectOut -match "C:\\Fake\\Path") "Build-InspectText handles `$null and scalar properties under StrictMode"
+
     $xamlPath = Join-Path $ProjectRoot "ui\MainWindow.xaml"
     $xamlRaw = Get-Content -LiteralPath $xamlPath -Raw -Encoding UTF8
     $xmlReader = New-Object System.Xml.XmlNodeReader ([xml]$xamlRaw)
@@ -225,14 +265,31 @@ try {
 
     $requiredControls = @(
         "PrivilegeBadge", "PrivilegeBadgeText", "ElevateButton", "RescanButton",
-        "SearchBox", "SearchPlaceholder", "DetectedOnlyCheck", "SelectAllDetectedBtn",
+        "SearchBox", "SearchPlaceholder", "DetectedCountLabel", "SelectAllDetectedBtn",
         "ClearSelectionBtn", "TargetsPanel", "SummarySelectedCount", "SummaryScopesCount",
         "SummaryReclaimSize", "RestorePointCheck", "RestorePointHint", "ConfigBackupCheck",
         "PreviewDryRunBtn", "CleanSelectedBtn", "StatusText", "ActionProgress",
         "OpenBackupsBtn", "ClearLogBtn", "LogConsole"
     )
     $missing = @($requiredControls | Where-Object { $null -eq $win.FindName($_) })
-    Assert-True ($missing.Count -eq 0) "All $($requiredControls.Count) named XAML controls found (missing: $($missing -join ', '))"
+    Assert-True ((Get-SafeCount -Collection $missing) -eq 0) "All $($requiredControls.Count) named XAML controls found (missing: $($missing -join ', '))"
+
+    # Real GUI ShowDialog() startup smoke test (boots WPF window, runs async scan + renderCards + updateSummary, verifies button visibility bounds, auto-closes)
+    $smoke = Start-DevCleanGui -ProjectRoot $ProjectRoot -ConfigPath (Join-Path $ProjectRoot "config\targets.json") -AutoCloseAfterScan
+    Assert-True ($null -ne $smoke) "Start-DevCleanGui ShowDialog() completed startup scan and closed cleanly"
+    Assert-True ((Get-SafeCount -Collection $smoke.UiErrors) -eq 0) "Zero UI errors during ShowDialog() startup (errors: $($smoke.UiErrors -join '; '))"
+    Assert-True ($smoke.CardCount -eq $smoke.ScanCount) "Rendered card count ($($smoke.CardCount)) matches present detected suites ($($smoke.ScanCount))"
+    Assert-True ($null -ne $smoke.LayoutMetrics) "Captured live WPF layout metrics for action buttons"
+    if ($smoke.LayoutMetrics) {
+        $m = $smoke.LayoutMetrics
+        Assert-True ($m.DeleteBtnHeight -ge 36 -and $m.DeleteBtnWidth -ge 200) "Delete button rendered at full size ($($m.DeleteBtnWidth)x$($m.DeleteBtnHeight))"
+        Assert-True ($m.PreviewBtnHeight -ge 32) "Preview Dry Run button rendered at full height ($($m.PreviewBtnHeight))"
+        Assert-True ($m.DeleteBtnBottom -le $m.WindowHeight) "Delete button bottom ($([math]::Round($m.DeleteBtnBottom,1))) is strictly inside window height ($([math]::Round($m.WindowHeight,1)))"
+    }
+    if ($smoke.CardCount -gt 0) {
+        Assert-True ($smoke.DeleteBtnEnabledOnSelect -eq $true) "Delete button enables automatically when a detected suite is selected"
+        Assert-True ($smoke.DeleteBtnLabelOnSelect -eq "Delete Selected (1)") "Delete button updates label dynamically (got '$($smoke.DeleteBtnLabelOnSelect)')"
+    }
 
 } finally {
     if (Test-Path -LiteralPath $sandbox) {

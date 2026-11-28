@@ -53,11 +53,13 @@ function Invoke-DevCleanScan {
         [object[]]$Targets,
         [Parameter(Mandatory = $true)]
         [string]$ProjectRoot,
+        [switch]$IncludeClean,
         [scriptblock]$LogCallback,
         [hashtable]$ExtraContext = @{}
     )
 
-    Write-DevCleanLog -Level "SCAN" -Message "Starting system scan for $($Targets.Count) development suites..." -LogCallback $LogCallback
+    $totalChecked = Get-SafeCount -Collection $Targets
+    Write-DevCleanLog -Level "SCAN" -Message "Starting system scan across $totalChecked supported suite(s)..." -LogCallback $LogCallback
 
     $allUninstall = @(Get-InstalledUninstallEntries)
     $allAppx = @(Get-InstalledAppxSafe)
@@ -270,36 +272,38 @@ function Invoke-DevCleanScan {
 
         [long]$totalBytes = $residualBytes + $configBytes
 
-        [void]$results.Add([PSCustomObject]@{
-            TargetId         = $target.id
-            Target           = $target
-            Name             = $target.name
-            Category         = $target.category
-            Description      = $target.description
-            Status           = $status
-            HasApp           = $hasApp
-            HasResiduals     = $hasResiduals
-            HasConfigs       = $hasConfigs
-            HasIntegrations  = $hasIntegrations
-            Apps             = @($detectedApps)
-            AppxPackages     = @($detectedAppx)
-            Processes        = @($detectedProcs)
-            Services         = @($detectedServices)
-            Residuals        = @($detectedResiduals)
-            Configs          = @($detectedConfigs)
-            PathEntries      = @($detectedPathEntries)
-            EnvVars          = @($detectedEnvVars)
-            TerminalProfiles = @($detectedWtProfiles)
-            VsCodeExtensions = @($detectedVsExts)
-            HandlerData      = $handlerData
-            ExtraDetails     = @($extraAppNotes)
-            ResidualBytes    = $residualBytes
-            ConfigBytes      = $configBytes
-            TotalBytes       = $totalBytes
-            FormattedSize    = Format-ByteSize -Bytes $totalBytes
-        })
+        if ($IncludeClean -or $status -ne "Clean") {
+            [void]$results.Add([PSCustomObject]@{
+                TargetId         = $target.id
+                Target           = $target
+                Name             = $target.name
+                Category         = $target.category
+                Description      = $target.description
+                Status           = $status
+                HasApp           = $hasApp
+                HasResiduals     = $hasResiduals
+                HasConfigs       = $hasConfigs
+                HasIntegrations  = $hasIntegrations
+                Apps             = @($detectedApps)
+                AppxPackages     = @($detectedAppx)
+                Processes        = @($detectedProcs)
+                Services         = @($detectedServices)
+                Residuals        = @($detectedResiduals)
+                Configs          = @($detectedConfigs)
+                PathEntries      = @($detectedPathEntries)
+                EnvVars          = @($detectedEnvVars)
+                TerminalProfiles = @($detectedWtProfiles)
+                VsCodeExtensions = @($detectedVsExts)
+                HandlerData      = $handlerData
+                ExtraDetails     = @($extraAppNotes)
+                ResidualBytes    = $residualBytes
+                ConfigBytes      = $configBytes
+                TotalBytes       = $totalBytes
+                FormattedSize    = Format-ByteSize -Bytes $totalBytes
+            })
+        }
     }
 
-    Write-DevCleanLog -Level "OK" -Message "Scan completed across $($results.Count) suites." -LogCallback $LogCallback
+    Write-DevCleanLog -Level "OK" -Message "Scan completed: $($results.Count) of $totalChecked suite(s) detected on this system." -LogCallback $LogCallback
     return @($results)
 }

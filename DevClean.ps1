@@ -16,6 +16,7 @@ param(
     [switch]$NoGui,
     [switch]$ScanOnly,
     [switch]$DryRun,
+    [switch]$IncludeClean,
     [string[]]$Targets = @(),
     [string[]]$Scopes = @("app", "residuals", "integrations"),
     [switch]$CreateRestorePoint,
@@ -49,29 +50,33 @@ if ($Elevate -and -not (Test-IsAdministrator)) {
 
 if (-not $NoGui -and -not $ScanOnly) {
     . (Join-Path $ProjectRoot "src\GuiController.ps1")
-    Start-DevCleanGui -ProjectRoot $ProjectRoot -ConfigPath $ConfigPath
+    $null = Start-DevCleanGui -ProjectRoot $ProjectRoot -ConfigPath $ConfigPath
     exit 0
 }
 
 # Headless CLI mode
 $catalog = @(Get-DevCleanTargets -ConfigPath $ConfigPath)
-$scanResults = @(Invoke-DevCleanScan -Targets $catalog -ProjectRoot $ProjectRoot)
+$scanResults = @(Invoke-DevCleanScan -Targets $catalog -ProjectRoot $ProjectRoot -IncludeClean:$IncludeClean)
 
 Write-Host ""
-Write-Host "DevClean System Scan Summary" -ForegroundColor White
-Write-Host "----------------------------" -ForegroundColor DarkGray
-$scanResults | Select-Object TargetId, Status, FormattedSize,
-    @{ Name = "Apps"; Expression = { $_.Apps.Count + $_.AppxPackages.Count } },
-    @{ Name = "Residuals"; Expression = { $_.Residuals.Count } },
-    @{ Name = "Configs"; Expression = { $_.Configs.Count } },
-    @{ Name = "Integrations"; Expression = { $_.PathEntries.Count + $_.EnvVars.Count + $_.TerminalProfiles.Count + $_.VsCodeExtensions.Count } } |
-    Format-Table -AutoSize
+Write-Host "DevClean System Scan Summary (Present Tools)" -ForegroundColor White
+Write-Host "--------------------------------------------" -ForegroundColor DarkGray
+if ((Get-SafeCount -Collection $scanResults) -eq 0) {
+    Write-Host "All clean: no supported development tools or residual files were detected." -ForegroundColor Green
+} else {
+    $scanResults | Select-Object TargetId, Status, FormattedSize,
+        @{ Name = "Apps"; Expression = { (Get-SafeCount -Collection $_.Apps) + (Get-SafeCount -Collection $_.AppxPackages) } },
+        @{ Name = "Residuals"; Expression = { Get-SafeCount -Collection $_.Residuals } },
+        @{ Name = "Configs"; Expression = { Get-SafeCount -Collection $_.Configs } },
+        @{ Name = "Integrations"; Expression = { (Get-SafeCount -Collection $_.PathEntries) + (Get-SafeCount -Collection $_.EnvVars) + (Get-SafeCount -Collection $_.TerminalProfiles) + (Get-SafeCount -Collection $_.VsCodeExtensions) } } |
+        Format-Table -AutoSize
+}
 
 if ($ScanOnly) {
     exit 0
 }
 
-if (-not $Targets -or $Targets.Count -eq 0) {
+if ((Get-SafeCount -Collection $Targets) -eq 0) {
     Write-DevCleanLog -Level "WARN" -Message "No targets specified. Pass -Targets wsl,docker,nodejs,git (and -DryRun to preview safely)."
     exit 0
 }

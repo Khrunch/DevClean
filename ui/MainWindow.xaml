@@ -252,9 +252,9 @@
                         </Grid>
                     </Border>
 
-                    <StackPanel Grid.Column="1" Orientation="Horizontal">
-                        <CheckBox x:Name="DetectedOnlyCheck" Content="Detected Only" Margin="0,0,12,0" FontSize="12"/>
-                        <Button x:Name="SelectAllDetectedBtn" Content="Select Detected" Style="{StaticResource FilterPill}" Margin="0,0,6,0"/>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="DetectedCountLabel" Text="Scanning..." Foreground="#94A3B8" FontSize="12" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <Button x:Name="SelectAllDetectedBtn" Content="Select All" Style="{StaticResource FilterPill}" Margin="0,0,6,0"/>
                         <Button x:Name="ClearSelectionBtn" Content="Clear All" Style="{StaticResource FilterPill}"/>
                     </StackPanel>
                 </Grid>
@@ -266,69 +266,77 @@
             </Grid>
 
             <!-- RIGHT: SUMMARY & SAFETY SIDEBAR -->
-            <Border Grid.Column="1" Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="16">
-                <DockPanel LastChildFill="False">
+            <Border Grid.Column="1" Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
-                    <!-- Selection Summary -->
-                    <StackPanel DockPanel.Dock="Top">
-                        <TextBlock Text="DELETION QUEUE" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,10"/>
+                    <!-- Scrollable Summary & Safety Options -->
+                    <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+                        <StackPanel>
+                            <TextBlock Text="DELETION QUEUE" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,0,0,8"/>
 
-                        <Border Background="#162032" BorderBrush="#334155" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,14">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
+                            <Border Background="#162032" BorderBrush="#334155" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,10">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
 
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Selected Suites" Foreground="#94A3B8" FontSize="12" Margin="0,0,0,6"/>
-                                <TextBlock x:Name="SummarySelectedCount" Grid.Row="0" Grid.Column="1" Text="0" Foreground="#F8FAFC" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Selected Suites" Foreground="#94A3B8" FontSize="12" Margin="0,0,0,5"/>
+                                    <TextBlock x:Name="SummarySelectedCount" Grid.Row="0" Grid.Column="1" Text="0" Foreground="#F8FAFC" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,5"/>
 
-                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Queued Scopes" Foreground="#94A3B8" FontSize="12" Margin="0,0,0,6"/>
-                                <TextBlock x:Name="SummaryScopesCount" Grid.Row="1" Grid.Column="1" Text="0" Foreground="#F8FAFC" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Queued Scopes" Foreground="#94A3B8" FontSize="12" Margin="0,0,0,5"/>
+                                    <TextBlock x:Name="SummaryScopesCount" Grid.Row="1" Grid.Column="1" Text="0" Foreground="#F8FAFC" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,5"/>
 
-                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Est. Space to Free" Foreground="#94A3B8" FontSize="12"/>
-                                <TextBlock x:Name="SummaryReclaimSize" Grid.Row="2" Grid.Column="1" Text="0 B" Foreground="#93C5FD" FontSize="15" FontWeight="Bold"/>
-                            </Grid>
-                        </Border>
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Est. Space to Free" Foreground="#94A3B8" FontSize="12"/>
+                                    <TextBlock x:Name="SummaryReclaimSize" Grid.Row="2" Grid.Column="1" Text="0 B" Foreground="#93C5FD" FontSize="15" FontWeight="Bold"/>
+                                </Grid>
+                            </Border>
 
-                        <!-- Safety & Backup Controls -->
-                        <TextBlock Text="SAFETY &amp; BACKUP" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,4,0,10"/>
+                            <!-- Safety & Backup Controls -->
+                            <TextBlock Text="SAFETY &amp; BACKUP" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,2,0,8"/>
 
-                        <Border Background="#162032" BorderBrush="#334155" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,14">
-                            <StackPanel>
-                                <CheckBox x:Name="RestorePointCheck" Content="Create Windows Restore Point" IsChecked="True" Margin="0,0,0,8"/>
-                                <TextBlock x:Name="RestorePointHint"
-                                           Text="Protects system files &amp; registry (requires Admin)."
-                                           FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" Margin="25,-4,0,10"/>
+                            <Border Background="#162032" BorderBrush="#334155" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <CheckBox x:Name="RestorePointCheck" Content="Create Windows Restore Point" IsChecked="True" Margin="0,0,0,6"/>
+                                    <TextBlock x:Name="RestorePointHint"
+                                               Text="Protects system files &amp; registry (requires Admin)."
+                                               FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" Margin="25,-2,0,8"/>
 
-                                <CheckBox x:Name="ConfigBackupCheck" Content="Backup PATH, Env &amp; Configs" IsChecked="True" Margin="0,0,0,8"/>
-                                <TextBlock Text="Snapshots dotfiles, PATH, and Terminal settings with a Restore-Backup.ps1 rollback script."
-                                           FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" Margin="25,-4,0,4"/>
-                            </StackPanel>
-                        </Border>
+                                    <CheckBox x:Name="ConfigBackupCheck" Content="Backup PATH, Env &amp; Configs" IsChecked="True" Margin="0,0,0,6"/>
+                                    <TextBlock Text="Snapshots dotfiles, PATH, and Terminal settings with a rollback script."
+                                               FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" Margin="25,-2,0,2"/>
+                                </StackPanel>
+                            </Border>
 
-                        <Border Background="#162032" BorderBrush="#334155" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,12">
-                            <TextBlock Text="Tip: Personal dotfiles (.gitconfig, .npmrc, .wslconfig) stay unchecked by default. Expand any card to inspect exact paths before cleaning."
-                                       FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap"/>
-                        </Border>
-                    </StackPanel>
+                            <Border Background="#162032" BorderBrush="#334155" BorderThickness="1" CornerRadius="6" Padding="9" Margin="0,0,0,4">
+                                <TextBlock Text="Personal dotfiles (.gitconfig, .npmrc, .wslconfig) stay unchecked by default."
+                                           FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
 
-                    <!-- Action Buttons Docked to Bottom -->
-                    <StackPanel DockPanel.Dock="Bottom">
-                        <Button x:Name="PreviewDryRunBtn" Content="Preview Changes (Dry Run)" Style="{StaticResource FlatButton}" Height="38" Margin="0,0,0,8" IsEnabled="False"/>
-                        <Button x:Name="CleanSelectedBtn" Content="Clean Selected Items" Style="{StaticResource DangerButton}" Height="40" IsEnabled="False"/>
-                    </StackPanel>
-                </DockPanel>
+                    <!-- Permanently Pinned Action Buttons -->
+                    <Border Grid.Row="1" BorderBrush="#334155" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,8,0,0">
+                        <StackPanel>
+                            <Button x:Name="PreviewDryRunBtn" Content="Preview Changes (Dry Run)" Style="{StaticResource FlatButton}" Height="36" Margin="0,0,0,8" IsEnabled="False"/>
+                            <Button x:Name="CleanSelectedBtn" Content="Delete Selected Items" Style="{StaticResource DangerButton}" Height="40" IsEnabled="False"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
             </Border>
         </Grid>
 
         <!-- BOTTOM: PROGRESS & EXECUTION LOG -->
-        <Border Grid.Row="2" Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,14,0,0">
+        <Border Grid.Row="2" Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,12,0,0">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -354,7 +362,7 @@
 
                 <TextBox x:Name="LogConsole"
                          Grid.Row="1"
-                         Height="125"
+                         Height="105"
                          IsReadOnly="True"
                          AcceptsReturn="True"
                          TextWrapping="Wrap"
