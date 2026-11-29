@@ -256,6 +256,28 @@ function Invoke-DevCleanScan {
         if ($handlerData) {
             $handlerSaysInstalled = [bool](Get-OptionalProperty -Object $handlerData -Name "AppInstalled" -Default $false)
             $extraAppNotes = @(Get-OptionalProperty -Object $handlerData -Name "Details" -Default @())
+
+            $extraResiduals = @(Get-OptionalProperty -Object $handlerData -Name "ExtraResiduals" -Default @())
+            foreach ($extraPath in $extraResiduals) {
+                if ([string]::IsNullOrWhiteSpace($extraPath)) { continue }
+                $normExtra = $extraPath.Trim().TrimEnd('\')
+                $ekey = $normExtra.ToLowerInvariant()
+                if (-not $seenRes.ContainsKey($ekey)) {
+                    try {
+                        if (Test-Path -LiteralPath $normExtra -ErrorAction Stop) {
+                            $seenRes[$ekey] = $true
+                            $size = Get-PathSizeBytes -Path $normExtra
+                            $residualBytes += $size
+                            [void]$detectedResiduals.Add([PSCustomObject]@{
+                                Path          = $normExtra
+                                SizeBytes     = $size
+                                FormattedSize = Format-ByteSize -Bytes $size
+                                IsDirectory   = (Test-Path -LiteralPath $normExtra -PathType Container)
+                            })
+                        }
+                    } catch { }
+                }
+            }
         }
 
         $hasApp = ($detectedApps.Count -gt 0) -or ($detectedAppx.Count -gt 0) -or ($detectedServices.Count -gt 0) -or $handlerSaysInstalled

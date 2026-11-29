@@ -30,9 +30,12 @@ Write-Host "=== DevClean Automated Test Suite ===" -ForegroundColor Cyan
 # ------------------------------------------------------------------
 Write-Host "`n[1] Catalog Schema & Handler Files" -ForegroundColor White
 $targets = @(Get-DevCleanTargets -ConfigPath (Join-Path $ProjectRoot "config\targets.json"))
-Assert-True ($targets.Count -ge 7) "Catalog contains at least 7 targets (found $($targets.Count))"
+Assert-True ($targets.Count -ge 16) "Catalog contains at least 16 targets (found $($targets.Count))"
 
-$expectedIds = @("wsl", "docker", "nodejs", "git", "vscode", "notepadpp", "github-desktop")
+$expectedIds = @(
+    "wsl", "docker", "nodejs", "git", "vscode", "notepadpp", "github-desktop",
+    "python", "java", "dotnet", "rust", "golang", "cursor", "windsurf", "msys2", "mingw"
+)
 foreach ($id in $expectedIds) {
     $t = $targets | Where-Object { $_.id -eq $id } | Select-Object -First 1
     Assert-True ($null -ne $t) "Target '$id' exists in targets.json"
@@ -59,6 +62,9 @@ $unsafePaths = @(
     $env:LOCALAPPDATA,
     (Join-Path $env:USERPROFILE "Desktop"),
     (Join-Path $env:USERPROFILE "Documents"),
+    "C:\RandomFolder",
+    "C:\Projects",
+    "E:\Games",
     "%UNEXPANDED_VAR%\something"
 )
 foreach ($up in $unsafePaths) {
@@ -68,6 +74,9 @@ foreach ($up in $unsafePaths) {
 $safePaths = @(
     "C:\Program Files\Docker",
     "C:\ProgramData\DockerDesktop",
+    "C:\mingw64",
+    "C:\msys64",
+    "C:\w64devkit",
     (Join-Path $env:USERPROFILE ".docker"),
     (Join-Path $env:LOCALAPPDATA "Docker"),
     (Join-Path $env:LOCALAPPDATA "wsl")
@@ -211,6 +220,27 @@ try {
     }
     $cmdOut = Invoke-DevCleanHandler -Target $cmdTarget -Action "detect" -ProjectRoot $ProjectRoot -LogCallback $silentLog
     Assert-True ($null -ne $cmdOut -and $cmdOut.Success -eq $true) "CMD polyglot handler executed and returned valid JSON"
+
+    # Dynamic ExtraResiduals handler discovery test
+    $dynDir = Join-Path $sandbox "dynamic-portable-root"
+    New-Item -ItemType Directory -Path $dynDir -Force | Out-Null
+    [System.IO.File]::WriteAllBytes((Join-Path $dynDir "tool.bin"), (New-Object byte[] 4096))
+    $dynHandlerPath = Join-Path $sandbox "dyn_handler.ps1"
+    Set-Content -LiteralPath $dynHandlerPath -Value "param(`$Action, `$Target, `$Scopes, [switch]`$DryRun, `$LogCallback, `$ExtraContext)`n[PSCustomObject]@{ AppInstalled = `$true; Details = @('Dynamic root'); ExtraResiduals = @('$dynDir') }" -Encoding UTF8
+    $dynTarget = [PSCustomObject]@{
+        id                  = "dyntest"
+        name                = "Dynamic Portable Test"
+        category            = "Test"
+        description         = "Tests ExtraResiduals discovery"
+        requiresAdminForApp = $false
+        handler             = [PSCustomObject]@{ type = "powershell"; path = $dynHandlerPath }
+        app                 = [PSCustomObject]@{ wingetIds = @(); uninstallDisplayNames = @(); appxPatterns = @(); processes = @(); services = @() }
+        residuals           = @()
+        configs             = @()
+        integrations        = [PSCustomObject]@{ pathPatterns = @(); envVars = @(); windowsTerminalSources = @(); windowsTerminalNames = @(); vsCodeExtensions = @() }
+    }
+    $dynScan = @(Invoke-DevCleanScan -Targets @($dynTarget) -ProjectRoot $ProjectRoot -LogCallback $silentLog -ExtraContext $ctx)
+    Assert-True ((Get-SafeCount -Collection $dynScan) -eq 1 -and $dynScan[0].ResidualBytes -eq 4096) "Handler ExtraResiduals discovered dynamically and sized accurately (4,096 B)"
 
     # ------------------------------------------------------------------
     # 6. StrictMode SafeCount, Present-Only Filter & GUI Startup Smoke Test

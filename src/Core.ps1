@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 Set-StrictMode -Version Latest
 
-$script:DevCleanVersion = "1.1.0"
+$script:DevCleanVersion = "1.2.0"
 
 function Get-DevCleanVersion {
     return $script:DevCleanVersion
@@ -251,6 +251,11 @@ function Test-IsSafeDeletePath {
 
     if ($protectedExact -contains $lower) { return $false }
 
+    # Allow explicit known portable dev toolchain roots at drive level (e.g. C:\mingw64, C:\msys64, C:\w64devkit)
+    if ($lower -match '^[a-z]:\\(msys64|msys32|mingw64|mingw32|w64devkit|llvm-mingw|winlibs)$') {
+        return $true
+    }
+
     # Require reasonable path depth: e.g. C:\A\B (at least 3 parts), unless parent is ProgramData / Program Files
     $segments = @($fullPath.Split('\') | Where-Object { $_ -ne "" })
     if ($segments.Count -lt 3) { return $false }
@@ -322,4 +327,105 @@ function Get-OptionalProperty {
     $prop = $Object.PSObject.Properties[$Name]
     if ($null -ne $prop) { return $prop.Value }
     return $Default
+}
+
+function Invoke-QuickProcess {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$FilePath,
+        [string]$Arguments = "",
+        [int]$TimeoutMs = 2500
+    )
+
+    try {
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $FilePath
+        $psi.Arguments = $Arguments
+        $psi.RedirectStandardOutput = $true
+        $psi.RedirectStandardError = $true
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+
+        $proc = [System.Diagnostics.Process]::Start($psi)
+        $outTask = $proc.StandardOutput.ReadToEndAsync()
+        $errTask = $proc.StandardError.ReadToEndAsync()
+
+        if (-not $proc.WaitForExit($TimeoutMs)) {
+            try { $proc.Kill() } catch { }
+            return ""
+        }
+
+        $stdout = if ($outTask.Wait(500)) { $outTask.Result } else { "" }
+        $stderr = if ($errTask.Wait(500)) { $errTask.Result } else { "" }
+        if (-not [string]::IsNullOrWhiteSpace($stdout)) { return $stdout.Trim() }
+        return $stderr.Trim()
+    } catch {
+        return ""
+    }
+}
+
+function Invoke-DevCleanQuietUninstall {
+    param(
+        [object]$AppEntry,
+        [switch]$DryRun,
+        [scriptblock]$LogCallback
+    )
+
+    if ($null -eq $AppEntry) { return $false }
+    $quiet = Get-OptionalProperty -Object $AppEntry -Name "QuietUninstallString" -Default ""
+    $regular = Get-OptionalProperty -Object $AppEntry -Name "UninstallString" -Default ""
+    $cmdRaw = if (-not [string]::IsNullOrWhiteSpace($quiet)) { $quiet.Trim() } else { $regular.Trim() }
+    if ([string]::IsNullOrWhiteSpace($cmdRaw)) { return $false }
+
+    # MSI GUID silent uninstall
+    if ($cmdRaw -match "msiexec(\.exe)?.*(\{[0-9A-Fa-f\-]+\})") {
+        $guid = $Matches[2]
+        if ($DryRun) {
+            Write-DevCleanLog -Level "DRY-RUN" -Message "Would uninstall '$($AppEntry.DisplayName)' via: msiexec.exe /x $guid /qn /norestart" -LogCallback $LogCallback
+            return $true
+        }
+        Write-DevCleanLog -Level "REMOVE" -Message "Uninstalling '$($AppEntry.DisplayName)' via MSI..." -LogCallback $LogCallback
+        $proc = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/x", $guid, "/qn", "/norestart") -Wait -PassThru -NoNewWindow -ErrorAction SilentlyContinue
+        if ($null -ne $proc -and ($proc.ExitCode -eq 0 -or $proc.ExitCode -eq 3010)) {
+            Write-DevCleanLog -Level "OK" -Message "Uninstalled '$($AppEntry.DisplayName)'." -LogCallback $LogCallback
+            return $true
+        }
+        return $false
+    }
+
+    # For non-MSI uninstallers, only run automatically when a QuietUninstallString is defined
+    if ([string]::IsNullOrWhiteSpace($quiet)) { return $false }
+
+    $exe = $null
+    $argsStr = ""
+    if ($cmdRaw.StartsWith('"')) {
+        $endQuote = $cmdRaw.IndexOf('"', 1)
+        if ($endQuote -gt 1) {
+            $exe = $cmdRaw.Substring(1, $endQuote - 1)
+            $argsStr = $cmdRaw.Substring($endQuote + 1).Trim()
+        }
+    } else {
+        $parts = $cmdRaw -split '\s+', 2
+        $exe = $parts[0]
+        if ((Get-SafeCount -Collection $parts) -gt 1) { $argsStr = $parts[1] }
+    }
+
+    if ([string]::IsNullOrWhiteSpace($exe) -or -not (Test-Path -LiteralPath $exe)) { return $false }
+
+    if ($DryRun) {
+        Write-DevCleanLog -Level "DRY-RUN" -Message "Would run silent uninstaller for '$($AppEntry.DisplayName)': `"$exe`" $argsStr" -LogCallback $LogCallback
+        return $true
+    }
+
+    Write-DevCleanLog -Level "REMOVE" -Message "Running silent uninstaller for '$($AppEntry.DisplayName)'..." -LogCallback $LogCallback
+    $proc = if ([string]::IsNullOrWhiteSpace($argsStr)) {
+        Start-Process -FilePath $exe -Wait -PassThru -NoNewWindow -ErrorAction SilentlyContinue
+    } else {
+        Start-Process -FilePath $exe -ArgumentList $argsStr -Wait -PassThru -NoNewWindow -ErrorAction SilentlyContinue
+    }
+    if ($null -ne $proc -and ($proc.ExitCode -eq 0 -or $proc.ExitCode -eq 3010)) {
+        Write-DevCleanLog -Level "OK" -Message "Uninstalled '$($AppEntry.DisplayName)'." -LogCallback $LogCallback
+        return $true
+    }
+    return $false
 }

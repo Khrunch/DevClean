@@ -1,4 +1,4 @@
-# DevClean `v1.1.0`
+# DevClean `v1.2.0`
 
 A modular, zero-dependency Windows utility (inspired by [Chris Titus Tech's WinUtil](https://github.com/ChrisTitusTech/winutil)) for cleanly uninstalling unneeded developer environments and sweeping away the residual `AppData` caches, virtual disks, dotfiles, `PATH` entries, and terminal/editor integrations left behind after standard uninstallers finish.
 
@@ -9,14 +9,12 @@ A modular, zero-dependency Windows utility (inspired by [Chris Titus Tech's WinU
   2. **AppData, Caches & Residual Files** (virtual disks, daemon logs, package caches)
   3. **User Configs & Dotfiles** (`.gitconfig`, `.npmrc`, `.wslconfig`, `.docker` — *unchecked by default for safety*)
   4. **PATH, Environment Variables & Editor/Terminal Integrations** (Windows Terminal profiles, VS Code extensions, `PATH` pruning)
-- **Supported Suites:**
-  - **WSL** (Windows Subsystem for Linux + distros & `ext4.vhdx`)
-  - **Docker Desktop** (app, services, WSL distros, logs, caches)
-  - **Node.js** (runtime, npm/yarn/pnpm caches, nvm/fnm/volta)
-  - **Git for Windows** (app, Credential Manager, dotfiles, Git Bash profile)
-  - **Visual Studio Code** (system/user install, Electron caches, extensions, personal settings/keybindings)
-  - **Notepad++** (editor, plugins, themes, backups, personal XML configs)
-  - **GitHub Desktop** (Squirrel app binaries, Electron caches/logs, local preferences)
+- **Supported Suites (16):**
+  - **Containers & Linux:** WSL (Windows Subsystem for Linux), Docker Desktop
+  - **Runtimes & Languages:** Node.js (`npm`/`yarn`/`pnpm`/`nvm`/`fnm`/`volta`), Python (`pip`/`uv`/`poetry`/`Jupyter`), Java JDK / Maven / Gradle, .NET SDK & NuGet, Rust (`rustup`/`cargo`), Go (Golang)
+  - **Compilers & Toolchains:** MSYS2 (`C:\msys64`), Portable MinGW-w64 / WinLibs / w64devkit (`C:\mingw64` & PATH-discovered standalone folders)
+  - **Editors & IDEs:** Visual Studio Code, Cursor, Windsurf, Notepad++
+  - **Version Control:** Git for Windows, GitHub Desktop
 - **Built-In Safety Guardrails:**
   - **Dry Run / Preview Mode** — inspect every exact command and path before deleting a single byte.
   - **Dual-Layer Backup** — creates a native **Windows System Restore Point** *plus* a local snapshot of `PATH`, environment variables, and modified configs with an auto-generated `Restore-Backup.ps1` rollback script.
@@ -72,6 +70,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -STA -File .\tests\DevClean.Tests.
 ```
 
 ## Changelog
+
+### v1.2.0
+- Expanded DevClean from 7 to **16 supported suites**, adding full detection, backup, dry-run, and cleanup support for:
+  - **Runtimes:** Python (`pip` / `uv` / `poetry` / `Jupyter`), Java JDK / Maven / Gradle, .NET SDK & NuGet, Rust (`rustup` & `cargo`), Go (Golang)
+  - **AI Editors:** Cursor IDE, Windsurf IDE
+  - **C/C++ Toolchains:** MSYS2 (`C:\msys64`) and installer-less **Portable MinGW-w64** (`C:\mingw64`, WinLibs, w64devkit, llvm-mingw, plus dynamic standalone `PATH` detection while ignoring IDE-bundled copies)
+- Added dynamic `ExtraResiduals` discovery in `Detection.ps1` so handlers can surface custom portable roots and env-var paths (`CARGO_HOME`, `GOPATH`, `JAVA_HOME`, `C:\mingw64`, etc.).
+- Updated `Test-IsSafeDeletePath` in `src/Core.ps1` with a strict allow-list for known portable dev toolchain roots (`C:\mingw64`, `C:\msys64`, `C:\w64devkit`, etc.) while keeping arbitrary drive-root folders blocked.
+- Added `Invoke-QuickProcess` (2.5s async timeout) and `Invoke-DevCleanQuietUninstall` helpers in `src/Core.ps1` to prevent version-probe hangs and standardize silent MSI/EXE uninstalls.
 
 ### v1.1.0
 - Added full detection, backup, dry-run, and silent uninstall support for **Visual Studio Code**, **Notepad++**, and **GitHub Desktop**.

@@ -177,9 +177,16 @@ function Invoke-GenericAppUninstall {
         }
     }
 
-    # 3. Winget uninstall for configured IDs if installed apps were detected
+    # 3. Try Registry QuietUninstallString / MSI first, then Winget fallback
+    $uninstalledAny = $false
+    foreach ($appEntry in @($ScanResult.Apps)) {
+        if (Invoke-DevCleanQuietUninstall -AppEntry $appEntry -DryRun:$DryRun -LogCallback $LogCallback) {
+            $uninstalledAny = $true
+        }
+    }
+
     $winget = Get-Command winget -ErrorAction SilentlyContinue
-    if ($winget -and (Get-SafeCount -Collection $ScanResult.Apps) -gt 0 -and $appSection) {
+    if (-not $uninstalledAny -and $winget -and (Get-SafeCount -Collection $ScanResult.Apps) -gt 0 -and $appSection) {
         foreach ($wgId in @(Get-OptionalProperty -Object $appSection -Name "wingetIds" -Default @())) {
             if ($DryRun) {
                 Write-DevCleanLog -Level "DRY-RUN" -Message "Would run: winget uninstall --id $wgId --silent --accept-source-agreements" -LogCallback $LogCallback

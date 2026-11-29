@@ -419,6 +419,506 @@
         "windowsTerminalNames": [],
         "vsCodeExtensions": []
       }
+    },
+    {
+      "id": "python",
+      "name": "Python (pip / uv / Jupyter)",
+      "category": "Runtimes",
+      "description": "Python runtimes, Launcher, pip/uv/poetry caches, pyenv, Jupyter/IPython/Matplotlib data, and personal pip/pypirc configs.",
+      "requiresAdminForApp": false,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/python/PythonHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [
+          "Python.Python.3.14",
+          "Python.Python.3.13",
+          "Python.Python.3.12",
+          "Python.Python.3.11",
+          "Python.Launcher"
+        ],
+        "uninstallDisplayNames": [
+          "Python 3.*",
+          "Python Launcher*"
+        ],
+        "appxPatterns": [
+          "*PythonSoftwareFoundation.Python*"
+        ],
+        "processes": [
+          "python",
+          "pythonw",
+          "py"
+        ],
+        "services": []
+      },
+      "residuals": [
+        "%LOCALAPPDATA%\\Programs\\Python",
+        "C:\\Program Files\\Python*",
+        "%LOCALAPPDATA%\\pip",
+        "%LOCALAPPDATA%\\uv",
+        "%LOCALAPPDATA%\\pypoetry",
+        "%USERPROFILE%\\.pyenv",
+        "%USERPROFILE%\\.jupyter",
+        "%USERPROFILE%\\.ipython",
+        "%USERPROFILE%\\.matplotlib",
+        "%APPDATA%\\Python"
+      ],
+      "configs": [
+        "%APPDATA%\\pip\\pip.ini",
+        "%USERPROFILE%\\.pypirc",
+        "%USERPROFILE%\\.python_history"
+      ],
+      "integrations": {
+        "pathPatterns": [
+          "*\\Programs\\Python\\*",
+          "*\\Python\\Python*\\*",
+          "*\\Python\\Launcher*",
+          "*\\Python3*\\Scripts*",
+          "*\\Python3*\\*"
+        ],
+        "envVars": [
+          "PYTHONPATH",
+          "PYTHONHOME",
+          "VIRTUAL_ENV",
+          "PYENV",
+          "PYENV_ROOT",
+          "PYENV_HOME"
+        ],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [],
+        "vsCodeExtensions": []
+      }
+    },
+    {
+      "id": "java",
+      "name": "Java JDK, Maven & Gradle",
+      "category": "Runtimes",
+      "description": "Oracle/OpenJDK/Temurin/Corretto JDKs, Maven local repository (.m2), Gradle caches/wrappers, and Java environment variables.",
+      "requiresAdminForApp": true,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/java/JavaHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [
+          "Oracle.JDK.21",
+          "EclipseAdoptium.Temurin.21.JDK",
+          "EclipseAdoptium.Temurin.17.JDK",
+          "Microsoft.OpenJDK.21"
+        ],
+        "uninstallDisplayNames": [
+          "Java(TM) SE Development Kit*",
+          "Java SE Development Kit*",
+          "Eclipse Temurin JDK*",
+          "AdoptOpenJDK*",
+          "Microsoft Build of OpenJDK*",
+          "Amazon Corretto*",
+          "Azul Zulu*"
+        ],
+        "appxPatterns": [],
+        "processes": [
+          "java",
+          "javaw",
+          "gradle"
+        ],
+        "services": []
+      },
+      "residuals": [
+        "C:\\Program Files\\Java",
+        "C:\\Program Files\\Eclipse Adoptium",
+        "C:\\Program Files\\Microsoft\\jdk*",
+        "C:\\Program Files\\Amazon Corretto",
+        "C:\\Program Files\\Zulu",
+        "%USERPROFILE%\\.m2\\repository",
+        "%USERPROFILE%\\.gradle\\caches",
+        "%USERPROFILE%\\.gradle\\wrapper",
+        "%USERPROFILE%\\.gradle\\daemon"
+      ],
+      "configs": [
+        "%USERPROFILE%\\.m2\\settings.xml",
+        "%USERPROFILE%\\.gradle\\gradle.properties",
+        "%USERPROFILE%\\.gradle\\init.d"
+      ],
+      "integrations": {
+        "pathPatterns": [
+          "*\\Java\\*\\bin*",
+          "*\\Common Files\\Oracle\\Java\\javapath*",
+          "*\\Eclipse Adoptium\\*",
+          "*\\Amazon Corretto\\*",
+          "*\\maven*\\bin*",
+          "*\\gradle*\\bin*"
+        ],
+        "envVars": [
+          "JAVA_HOME",
+          "JRE_HOME",
+          "M2_HOME",
+          "MAVEN_HOME",
+          "GRADLE_HOME",
+          "GRADLE_USER_HOME"
+        ],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [],
+        "vsCodeExtensions": []
+      }
+    },
+    {
+      "id": "dotnet",
+      "name": ".NET SDK & NuGet",
+      "category": "Runtimes",
+      "description": ".NET SDKs/Runtimes, NuGet package caches (~/.nuget/packages), template engine caches, and NuGet user configuration.",
+      "requiresAdminForApp": true,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/dotnet/DotNetHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [
+          "Microsoft.DotNet.SDK.9",
+          "Microsoft.DotNet.SDK.8"
+        ],
+        "uninstallDisplayNames": [
+          "Microsoft .NET SDK *",
+          "Microsoft .NET *Runtime*"
+        ],
+        "appxPatterns": [],
+        "processes": [
+          "dotnet"
+        ],
+        "services": []
+      },
+      "residuals": [
+        "C:\\Program Files\\dotnet",
+        "%USERPROFILE%\\.nuget\\packages",
+        "%LOCALAPPDATA%\\NuGet",
+        "%LOCALAPPDATA%\\Temp\\NuGetScratch",
+        "%USERPROFILE%\\.dotnet",
+        "%USERPROFILE%\\.templateengine"
+      ],
+      "configs": [
+        "%APPDATA%\\NuGet\\NuGet.Config"
+      ],
+      "integrations": {
+        "pathPatterns": [
+          "*\\Program Files\\dotnet*",
+          "*\\.dotnet\\tools*"
+        ],
+        "envVars": [
+          "DOTNET_ROOT",
+          "DOTNET_CLI_HOME",
+          "NUGET_PACKAGES"
+        ],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [],
+        "vsCodeExtensions": []
+      }
+    },
+    {
+      "id": "rust",
+      "name": "Rust (rustup & cargo)",
+      "category": "Runtimes",
+      "description": "Rust toolchains via rustup, Cargo crate registry/git caches, installed cargo binaries, and Cargo user configs.",
+      "requiresAdminForApp": false,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/rust/RustHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [
+          "Rustlang.Rustup"
+        ],
+        "uninstallDisplayNames": [
+          "Rustup*"
+        ],
+        "appxPatterns": [],
+        "processes": [
+          "rustc",
+          "cargo",
+          "rustup",
+          "rust-analyzer"
+        ],
+        "services": []
+      },
+      "residuals": [
+        "%USERPROFILE%\\.cargo\\registry",
+        "%USERPROFILE%\\.cargo\\git",
+        "%USERPROFILE%\\.cargo\\bin",
+        "%USERPROFILE%\\.rustup"
+      ],
+      "configs": [
+        "%USERPROFILE%\\.cargo\\config.toml",
+        "%USERPROFILE%\\.cargo\\credentials.toml",
+        "%USERPROFILE%\\.cargo\\config"
+      ],
+      "integrations": {
+        "pathPatterns": [
+          "*\\.cargo\\bin*"
+        ],
+        "envVars": [
+          "CARGO_HOME",
+          "RUSTUP_HOME"
+        ],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [],
+        "vsCodeExtensions": []
+      }
+    },
+    {
+      "id": "golang",
+      "name": "Go (Golang)",
+      "category": "Runtimes",
+      "description": "Go toolchain, downloaded module cache (go/pkg/mod), build cache (go-build), and Go user environment config.",
+      "requiresAdminForApp": true,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/golang/GoHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [
+          "GoLang.Go"
+        ],
+        "uninstallDisplayNames": [
+          "Go Programming Language*"
+        ],
+        "appxPatterns": [],
+        "processes": [
+          "go",
+          "gopls"
+        ],
+        "services": []
+      },
+      "residuals": [
+        "C:\\Program Files\\Go",
+        "%USERPROFILE%\\go\\pkg\\mod",
+        "%USERPROFILE%\\go\\bin",
+        "%LOCALAPPDATA%\\go-build"
+      ],
+      "configs": [
+        "%APPDATA%\\go\\env"
+      ],
+      "integrations": {
+        "pathPatterns": [
+          "*\\Program Files\\Go\\bin*",
+          "*\\go\\bin*"
+        ],
+        "envVars": [
+          "GOROOT",
+          "GOPATH",
+          "GOMODCACHE",
+          "GOBIN"
+        ],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [],
+        "vsCodeExtensions": []
+      }
+    },
+    {
+      "id": "cursor",
+      "name": "Cursor IDE",
+      "category": "Editors & IDEs",
+      "description": "Cursor AI editor installation, Electron caches, extensions, logs, PATH entries, and personal settings/MCP configs.",
+      "requiresAdminForApp": false,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/cursor/CursorHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [
+          "Anysphere.Cursor"
+        ],
+        "uninstallDisplayNames": [
+          "Cursor*",
+          "Cursor (User)*"
+        ],
+        "appxPatterns": [],
+        "processes": [
+          "Cursor"
+        ],
+        "services": []
+      },
+      "residuals": [
+        "%LOCALAPPDATA%\\Programs\\cursor",
+        "C:\\Program Files\\cursor",
+        "%APPDATA%\\Cursor\\Cache",
+        "%APPDATA%\\Cursor\\CachedData",
+        "%APPDATA%\\Cursor\\CachedExtensionVSIXs",
+        "%APPDATA%\\Cursor\\CachedProfilesData",
+        "%APPDATA%\\Cursor\\Code Cache",
+        "%APPDATA%\\Cursor\\GPUCache",
+        "%APPDATA%\\Cursor\\Crashpad",
+        "%APPDATA%\\Cursor\\logs",
+        "%APPDATA%\\Cursor\\Service Worker",
+        "%USERPROFILE%\\.cursor\\extensions"
+      ],
+      "configs": [
+        "%APPDATA%\\Cursor\\User\\settings.json",
+        "%APPDATA%\\Cursor\\User\\keybindings.json",
+        "%APPDATA%\\Cursor\\User\\snippets",
+        "%APPDATA%\\Cursor\\User\\tasks.json",
+        "%APPDATA%\\Cursor\\User\\globalStorage",
+        "%USERPROFILE%\\.cursor\\mcp.json",
+        "%USERPROFILE%\\.cursor\\argv.json"
+      ],
+      "integrations": {
+        "pathPatterns": [
+          "*\\cursor\\resources\\app\\bin*"
+        ],
+        "envVars": [],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [],
+        "vsCodeExtensions": []
+      }
+    },
+    {
+      "id": "windsurf",
+      "name": "Windsurf IDE",
+      "category": "Editors & IDEs",
+      "description": "Windsurf AI editor installation, Electron caches, extensions, Codeium cache, PATH entries, and personal settings.",
+      "requiresAdminForApp": false,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/windsurf/WindsurfHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [
+          "Codeium.Windsurf"
+        ],
+        "uninstallDisplayNames": [
+          "Windsurf*"
+        ],
+        "appxPatterns": [],
+        "processes": [
+          "Windsurf"
+        ],
+        "services": []
+      },
+      "residuals": [
+        "%LOCALAPPDATA%\\Programs\\Windsurf",
+        "C:\\Program Files\\Windsurf",
+        "%APPDATA%\\Windsurf\\Cache",
+        "%APPDATA%\\Windsurf\\CachedData",
+        "%APPDATA%\\Windsurf\\CachedExtensionVSIXs",
+        "%APPDATA%\\Windsurf\\CachedProfilesData",
+        "%APPDATA%\\Windsurf\\Code Cache",
+        "%APPDATA%\\Windsurf\\GPUCache",
+        "%APPDATA%\\Windsurf\\Crashpad",
+        "%APPDATA%\\Windsurf\\logs",
+        "%APPDATA%\\Windsurf\\Service Worker",
+        "%USERPROFILE%\\.windsurf\\extensions",
+        "%USERPROFILE%\\.codeium"
+      ],
+      "configs": [
+        "%APPDATA%\\Windsurf\\User\\settings.json",
+        "%APPDATA%\\Windsurf\\User\\keybindings.json",
+        "%APPDATA%\\Windsurf\\User\\snippets",
+        "%APPDATA%\\Windsurf\\User\\tasks.json",
+        "%APPDATA%\\Windsurf\\User\\globalStorage",
+        "%USERPROFILE%\\.windsurf\\argv.json"
+      ],
+      "integrations": {
+        "pathPatterns": [
+          "*\\Windsurf\\bin*",
+          "*\\Windsurf\\resources\\app\\bin*"
+        ],
+        "envVars": [],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [],
+        "vsCodeExtensions": []
+      }
+    },
+    {
+      "id": "msys2",
+      "name": "MSYS2 (C/C++ Environment)",
+      "category": "Compilers & Toolchains",
+      "description": "MSYS2 POSIX/MinGW environment (C:\\msys64), pacman package caches, shell configs, PATH entries, and Terminal profiles.",
+      "requiresAdminForApp": false,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/msys2/Msys2Handler.ps1"
+      },
+      "app": {
+        "wingetIds": [
+          "MSYS2.MSYS2"
+        ],
+        "uninstallDisplayNames": [
+          "MSYS2*"
+        ],
+        "appxPatterns": [],
+        "processes": [
+          "pacman"
+        ],
+        "services": []
+      },
+      "residuals": [
+        "C:\\msys64",
+        "C:\\msys32",
+        "%LOCALAPPDATA%\\msys2"
+      ],
+      "configs": [
+        "C:\\msys64\\home\\%USERNAME%\\.bashrc",
+        "C:\\msys64\\home\\%USERNAME%\\.bash_profile",
+        "C:\\msys64\\etc\\pacman.conf"
+      ],
+      "integrations": {
+        "pathPatterns": [
+          "*\\msys64\\*",
+          "*\\msys32\\*"
+        ],
+        "envVars": [
+          "MSYS",
+          "MSYSTEM"
+        ],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [
+          "MSYS2*"
+        ],
+        "vsCodeExtensions": []
+      }
+    },
+    {
+      "id": "mingw",
+      "name": "Portable MinGW-w64 (C/C++)",
+      "category": "Compilers & Toolchains",
+      "description": "Standalone installer-less MinGW-w64 / WinLibs / w64devkit / llvm-mingw folders (e.g. C:\\mingw64) and manual PATH entries.",
+      "requiresAdminForApp": false,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/mingw/MingwHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [],
+        "uninstallDisplayNames": [],
+        "appxPatterns": [],
+        "processes": [
+          "gcc",
+          "g++",
+          "gdb"
+        ],
+        "services": []
+      },
+      "residuals": [
+        "C:\\mingw64",
+        "C:\\mingw32",
+        "C:\\w64devkit",
+        "C:\\llvm-mingw",
+        "C:\\winlibs"
+      ],
+      "configs": [],
+      "integrations": {
+        "pathPatterns": [
+          "?:\\mingw64\\bin*",
+          "?:\\mingw32\\bin*",
+          "?:\\w64devkit\\bin*",
+          "?:\\llvm-mingw\\bin*",
+          "?:\\winlibs*\\bin*"
+        ],
+        "envVars": [
+          "MINGW_HOME"
+        ],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [],
+        "vsCodeExtensions": []
+      }
     }
   ]
 }
