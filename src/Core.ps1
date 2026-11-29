@@ -1,6 +1,12 @@
 #Requires -Version 5.1
 Set-StrictMode -Version Latest
 
+$script:DevCleanVersion = "1.1.0"
+
+function Get-DevCleanVersion {
+    return $script:DevCleanVersion
+}
+
 if (-not ("DevClean.FastDiskScanner" -as [type])) {
     Add-Type -TypeDefinition @"
 using System;

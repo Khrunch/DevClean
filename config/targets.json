@@ -267,6 +267,158 @@
         ],
         "vsCodeExtensions": []
       }
+    },
+    {
+      "id": "vscode",
+      "name": "Visual Studio Code",
+      "category": "Editors & IDEs",
+      "description": "VS Code installation (system or user), Electron caches, extensions, logs, PATH entries, and personal settings/keybindings.",
+      "requiresAdminForApp": true,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/vscode/VsCodeHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [
+          "Microsoft.VisualStudioCode"
+        ],
+        "uninstallDisplayNames": [
+          "Microsoft Visual Studio Code*"
+        ],
+        "appxPatterns": [],
+        "processes": [
+          "Code"
+        ],
+        "services": []
+      },
+      "residuals": [
+        "C:\\Program Files\\Microsoft VS Code",
+        "%LOCALAPPDATA%\\Programs\\Microsoft VS Code",
+        "%APPDATA%\\Code\\Cache",
+        "%APPDATA%\\Code\\CachedData",
+        "%APPDATA%\\Code\\CachedExtensionVSIXs",
+        "%APPDATA%\\Code\\CachedProfilesData",
+        "%APPDATA%\\Code\\Code Cache",
+        "%APPDATA%\\Code\\GPUCache",
+        "%APPDATA%\\Code\\Crashpad",
+        "%APPDATA%\\Code\\logs",
+        "%APPDATA%\\Code\\Service Worker",
+        "%USERPROFILE%\\.vscode\\extensions",
+        "%LOCALAPPDATA%\\vscode-cpptools"
+      ],
+      "configs": [
+        "%APPDATA%\\Code\\User\\settings.json",
+        "%APPDATA%\\Code\\User\\keybindings.json",
+        "%APPDATA%\\Code\\User\\snippets",
+        "%APPDATA%\\Code\\User\\tasks.json",
+        "%APPDATA%\\Code\\User\\globalStorage",
+        "%USERPROFILE%\\.vscode\\argv.json"
+      ],
+      "integrations": {
+        "pathPatterns": [
+          "*\\Microsoft VS Code\\bin*"
+        ],
+        "envVars": [],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [],
+        "vsCodeExtensions": []
+      }
+    },
+    {
+      "id": "notepadpp",
+      "name": "Notepad++",
+      "category": "Editors & IDEs",
+      "description": "Notepad++ editor installation, plugin/theme folders, unsaved backups, and personal XML configuration files.",
+      "requiresAdminForApp": true,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/notepadpp/NotepadPlusPlusHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [
+          "Notepad++.Notepad++"
+        ],
+        "uninstallDisplayNames": [
+          "Notepad++*"
+        ],
+        "appxPatterns": [],
+        "processes": [
+          "notepad++"
+        ],
+        "services": []
+      },
+      "residuals": [
+        "C:\\Program Files\\Notepad++",
+        "C:\\Program Files (x86)\\Notepad++",
+        "%APPDATA%\\Notepad++\\backup",
+        "%APPDATA%\\Notepad++\\plugins",
+        "%APPDATA%\\Notepad++\\themes",
+        "%LOCALAPPDATA%\\Notepad++"
+      ],
+      "configs": [
+        "%APPDATA%\\Notepad++\\config.xml",
+        "%APPDATA%\\Notepad++\\shortcuts.xml",
+        "%APPDATA%\\Notepad++\\stylers.xml",
+        "%APPDATA%\\Notepad++\\session.xml",
+        "%APPDATA%\\Notepad++\\userDefineLang.xml"
+      ],
+      "integrations": {
+        "pathPatterns": [
+          "*\\Notepad++*"
+        ],
+        "envVars": [],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [],
+        "vsCodeExtensions": []
+      }
+    },
+    {
+      "id": "github-desktop",
+      "name": "GitHub Desktop",
+      "category": "Version Control",
+      "description": "GitHub Desktop Squirrel app binaries, Electron caches/logs, CLI bin PATH entry, and local app preferences.",
+      "requiresAdminForApp": false,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/github-desktop/GitHubDesktopHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [
+          "GitHub.GitHubDesktop"
+        ],
+        "uninstallDisplayNames": [
+          "GitHub Desktop*"
+        ],
+        "appxPatterns": [],
+        "processes": [
+          "GitHubDesktop"
+        ],
+        "services": []
+      },
+      "residuals": [
+        "%LOCALAPPDATA%\\GitHubDesktop",
+        "%APPDATA%\\GitHub Desktop\\Cache",
+        "%APPDATA%\\GitHub Desktop\\Code Cache",
+        "%APPDATA%\\GitHub Desktop\\GPUCache",
+        "%APPDATA%\\GitHub Desktop\\Crashpad",
+        "%APPDATA%\\GitHub Desktop\\logs",
+        "%APPDATA%\\GitHub Desktop\\blob_storage"
+      ],
+      "configs": [
+        "%APPDATA%\\GitHub Desktop\\Preferences",
+        "%APPDATA%\\GitHub Desktop\\window-state.json",
+        "%APPDATA%\\GitHub Desktop\\Local Storage",
+        "%APPDATA%\\GitHub Desktop\\IndexedDB"
+      ],
+      "integrations": {
+        "pathPatterns": [
+          "*\\GitHubDesktop\\bin*"
+        ],
+        "envVars": [],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [],
+        "vsCodeExtensions": []
+      }
     }
   ]
 }

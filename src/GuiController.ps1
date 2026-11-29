@@ -94,6 +94,7 @@ function Start-DevCleanGui {
     $window = [Windows.Markup.XamlReader]::Load($xmlReader)
 
     # Named controls
+    $versionBadgeText     = $window.FindName("VersionBadgeText")
     $privilegeBadge       = $window.FindName("PrivilegeBadge")
     $privilegeBadgeText   = $window.FindName("PrivilegeBadgeText")
     $elevateButton        = $window.FindName("ElevateButton")
@@ -131,6 +132,11 @@ function Start-DevCleanGui {
         ActivePS    = $null
         ActiveAsync = $null
     })
+
+    # Version badge sync
+    if ($null -ne $versionBadgeText) {
+        $versionBadgeText.Text = "v" + (Get-DevCleanVersion)
+    }
 
     # Privilege indicator setup
     $isAdmin = Test-IsAdministrator
@@ -254,7 +260,7 @@ function Start-DevCleanGui {
         param([object[]]$ScanResults)
         $targetsPanel.Children.Clear()
         $cardList = New-Object System.Collections.ArrayList
-        $presentResults = @($ScanResults | Where-Object { $null -ne $_ -and $_.Status -ne "Clean" })
+        $presentResults = @($ScanResults | Where-Object { $null -ne $_ -and $_.Status -ne "Clean" -and $_.TotalBytes -gt 0 })
 
         if ((Get-SafeCount -Collection $presentResults) -eq 0) {
             $emptyCard = New-Object System.Windows.Controls.Border

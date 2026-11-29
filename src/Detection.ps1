@@ -18,6 +18,7 @@ function Get-InstalledUninstallEntries {
                     DisplayName          = $dn
                     DisplayVersion       = Get-OptionalProperty -Object $item -Name "DisplayVersion" -Default ""
                     Publisher            = Get-OptionalProperty -Object $item -Name "Publisher" -Default ""
+                    InstallLocation      = Get-OptionalProperty -Object $item -Name "InstallLocation" -Default ""
                     UninstallString      = Get-OptionalProperty -Object $item -Name "UninstallString" -Default ""
                     QuietUninstallString = Get-OptionalProperty -Object $item -Name "QuietUninstallString" -Default ""
                     RegistryKey          = $item.PSPath
@@ -270,9 +271,28 @@ function Invoke-DevCleanScan {
             "Clean"
         }
 
-        [long]$totalBytes = $residualBytes + $configBytes
+        [long]$appInstallBytes = 0
+        $seenAppLoc = @{}
+        foreach ($appEntry in @($detectedApps)) {
+            $instLoc = Get-OptionalProperty -Object $appEntry -Name "InstallLocation" -Default ""
+            if (-not [string]::IsNullOrWhiteSpace($instLoc)) {
+                $cleanLoc = $instLoc.Trim().Trim('"').TrimEnd('\')
+                $locKey = $cleanLoc.ToLowerInvariant()
+                if ($cleanLoc -and -not $seenRes.ContainsKey($locKey) -and -not $seenCfg.ContainsKey($locKey) -and -not $seenAppLoc.ContainsKey($locKey)) {
+                    $seenAppLoc[$locKey] = $true
+                    try {
+                        if (Test-Path -LiteralPath $cleanLoc -ErrorAction Stop) {
+                            $appInstallBytes += Get-PathSizeBytes -Path $cleanLoc
+                        }
+                    } catch { }
+                }
+            }
+        }
 
-        if ($IncludeClean -or $status -ne "Clean") {
+        [long]$totalBytes = $residualBytes + $configBytes + $appInstallBytes
+        $hasDiskUsage = ($totalBytes -gt 0)
+
+        if ($IncludeClean -or ($status -ne "Clean" -and $hasDiskUsage)) {
             [void]$results.Add([PSCustomObject]@{
                 TargetId         = $target.id
                 Target           = $target

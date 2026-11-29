@@ -1,4 +1,4 @@
-# DevClean
+# DevClean `v1.1.0`
 
 A modular, zero-dependency Windows utility (inspired by [Chris Titus Tech's WinUtil](https://github.com/ChrisTitusTech/winutil)) for cleanly uninstalling unneeded developer environments and sweeping away the residual `AppData` caches, virtual disks, dotfiles, `PATH` entries, and terminal/editor integrations left behind after standard uninstallers finish.
 
@@ -9,11 +9,14 @@ A modular, zero-dependency Windows utility (inspired by [Chris Titus Tech's WinU
   2. **AppData, Caches & Residual Files** (virtual disks, daemon logs, package caches)
   3. **User Configs & Dotfiles** (`.gitconfig`, `.npmrc`, `.wslconfig`, `.docker` — *unchecked by default for safety*)
   4. **PATH, Environment Variables & Editor/Terminal Integrations** (Windows Terminal profiles, VS Code extensions, `PATH` pruning)
-- **Initial Supported Suites:**
+- **Supported Suites:**
   - **WSL** (Windows Subsystem for Linux + distros & `ext4.vhdx`)
   - **Docker Desktop** (app, services, WSL distros, logs, caches)
   - **Node.js** (runtime, npm/yarn/pnpm caches, nvm/fnm/volta)
   - **Git for Windows** (app, Credential Manager, dotfiles, Git Bash profile)
+  - **Visual Studio Code** (system/user install, Electron caches, extensions, personal settings/keybindings)
+  - **Notepad++** (editor, plugins, themes, backups, personal XML configs)
+  - **GitHub Desktop** (Squirrel app binaries, Electron caches/logs, local preferences)
 - **Built-In Safety Guardrails:**
   - **Dry Run / Preview Mode** — inspect every exact command and path before deleting a single byte.
   - **Dual-Layer Backup** — creates a native **Windows System Restore Point** *plus* a local snapshot of `PATH`, environment variables, and modified configs with an auto-generated `Restore-Backup.ps1` rollback script.
@@ -65,5 +68,16 @@ Supported `type` values in `src/HandlerRunner.ps1`:
 ## Running Automated Tests
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\DevClean.Tests.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -STA -File .\tests\DevClean.Tests.ps1
 ```
+
+## Changelog
+
+### v1.1.0
+- Added full detection, backup, dry-run, and silent uninstall support for **Visual Studio Code**, **Notepad++**, and **GitHub Desktop**.
+- Updated system scanning to show **only present tools using disk space (`> 0 B`)**, automatically filtering out clean suites and 0-byte registry/folder stubs (pass `-IncludeClean` in CLI mode to view all catalog targets).
+- Pinned **Preview Changes (Dry Run)** and **Delete Selected Items** buttons permanently to the bottom of the right sidebar inside a 2-row Grid with dynamic selection counts.
+- Fixed Windows PowerShell 5.1 `StrictMode` `.Count` startup crash via `Get-SafeCount` and added a live WPF `ShowDialog()` startup & button-bounds smoke test.
+
+### v1.0.0
+- Initial release with WPF GUI, CLI mode, dual-layer backup (Windows System Restore Point + local PATH/config rollback script), protected-path guardrails, polyglot handler runner, and support for **WSL**, **Docker Desktop**, **Node.js**, and **Git for Windows**.

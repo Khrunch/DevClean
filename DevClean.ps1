@@ -59,8 +59,8 @@ $catalog = @(Get-DevCleanTargets -ConfigPath $ConfigPath)
 $scanResults = @(Invoke-DevCleanScan -Targets $catalog -ProjectRoot $ProjectRoot -IncludeClean:$IncludeClean)
 
 Write-Host ""
-Write-Host "DevClean System Scan Summary (Present Tools)" -ForegroundColor White
-Write-Host "--------------------------------------------" -ForegroundColor DarkGray
+Write-Host ("DevClean v{0} - System Scan Summary (Present Tools)" -f (Get-DevCleanVersion)) -ForegroundColor White
+Write-Host "---------------------------------------------------" -ForegroundColor DarkGray
 if ((Get-SafeCount -Collection $scanResults) -eq 0) {
     Write-Host "All clean: no supported development tools or residual files were detected." -ForegroundColor Green
 } else {

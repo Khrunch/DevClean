@@ -262,11 +262,12 @@ function Invoke-DevCleanRemoval {
         }
 
         $scopes = @($sel.Scopes)
+        $handlerExtra = $ExtraContext + @{ ScanResult = $scan; AllSelectedScopes = $scopes }
         Write-DevCleanLog -Level "INFO" -Message "--- Target: $($scan.Name) [Scopes: $($scopes -join ', ')] ---" -LogCallback $LogCallback
 
         # 1. App Uninstall
         if ($scopes -contains "app") {
-            $handlerRes = Invoke-DevCleanHandler -Target $scan.Target -Action "remove" -Scopes @("app") -DryRun:$dryRun -ProjectRoot $ProjectRoot -LogCallback $LogCallback -ExtraContext ($ExtraContext + @{ ScanResult = $scan })
+            $handlerRes = Invoke-DevCleanHandler -Target $scan.Target -Action "remove" -Scopes @("app") -DryRun:$dryRun -ProjectRoot $ProjectRoot -LogCallback $LogCallback -ExtraContext $handlerExtra
             $handledApp = $false
             if ($handlerRes) {
                 $handledApp = [bool](Get-OptionalProperty -Object $handlerRes -Name "HandledAppUninstall" -Default $false)
@@ -278,7 +279,7 @@ function Invoke-DevCleanRemoval {
 
         # 2. Residuals
         if ($scopes -contains "residuals") {
-            $null = Invoke-DevCleanHandler -Target $scan.Target -Action "remove" -Scopes @("residuals") -DryRun:$dryRun -ProjectRoot $ProjectRoot -LogCallback $LogCallback -ExtraContext ($ExtraContext + @{ ScanResult = $scan })
+            $null = Invoke-DevCleanHandler -Target $scan.Target -Action "remove" -Scopes @("residuals") -DryRun:$dryRun -ProjectRoot $ProjectRoot -LogCallback $LogCallback -ExtraContext $handlerExtra
             foreach ($res in @($scan.Residuals)) {
                 $r = Remove-DevCleanPathItem -Path $res.Path -DryRun:$dryRun -LogCallback $LogCallback
                 [void]$itemResults.Add($r)
@@ -307,6 +308,7 @@ function Invoke-DevCleanRemoval {
                     [void]$failedItems.Add($r)
                 }
             }
+            $null = Invoke-DevCleanHandler -Target $scan.Target -Action "remove" -Scopes @("configs") -DryRun:$dryRun -ProjectRoot $ProjectRoot -LogCallback $LogCallback -ExtraContext $handlerExtra
         }
 
         # 4. Integrations (PATH, EnvVars, Windows Terminal, VS Code extensions)

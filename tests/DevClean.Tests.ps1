@@ -30,9 +30,9 @@ Write-Host "=== DevClean Automated Test Suite ===" -ForegroundColor Cyan
 # ------------------------------------------------------------------
 Write-Host "`n[1] Catalog Schema & Handler Files" -ForegroundColor White
 $targets = @(Get-DevCleanTargets -ConfigPath (Join-Path $ProjectRoot "config\targets.json"))
-Assert-True ($targets.Count -ge 4) "Catalog contains at least 4 initial targets (found $($targets.Count))"
+Assert-True ($targets.Count -ge 7) "Catalog contains at least 7 targets (found $($targets.Count))"
 
-$expectedIds = @("wsl", "docker", "nodejs", "git")
+$expectedIds = @("wsl", "docker", "nodejs", "git", "vscode", "notepadpp", "github-desktop")
 foreach ($id in $expectedIds) {
     $t = $targets | Where-Object { $_.id -eq $id } | Select-Object -First 1
     Assert-True ($null -ne $t) "Target '$id' exists in targets.json"
@@ -236,6 +236,25 @@ try {
     Assert-True ((Get-SafeCount -Collection $presentOnlyScan) -eq 0) "Invoke-DevCleanScan omits Clean targets by default"
     $withCleanScan = @(Invoke-DevCleanScan -Targets @($cleanTarget) -ProjectRoot $ProjectRoot -IncludeClean -LogCallback $silentLog -ExtraContext $ctx)
     Assert-True ((Get-SafeCount -Collection $withCleanScan) -eq 1 -and $withCleanScan[0].Status -eq "Clean") "Invoke-DevCleanScan returns Clean targets only when -IncludeClean is passed"
+
+    # Zero-byte ghost component test (e.g. empty directory or stub registry entry using 0 bytes)
+    $emptyGhostDir = Join-Path $sandbox "empty-ghost-dir"
+    New-Item -ItemType Directory -Path $emptyGhostDir -Force | Out-Null
+    $zeroByteTarget = [PSCustomObject]@{
+        id                  = "zerobyte"
+        name                = "Zero Byte Ghost"
+        category            = "Test"
+        description         = "Occupies 0 B on disk and should be excluded"
+        requiresAdminForApp = $false
+        app                 = [PSCustomObject]@{ wingetIds = @(); uninstallDisplayNames = @(); appxPatterns = @(); processes = @(); services = @() }
+        residuals           = @($emptyGhostDir)
+        configs             = @()
+        integrations        = [PSCustomObject]@{ pathPatterns = @(); envVars = @(); windowsTerminalSources = @(); windowsTerminalNames = @(); vsCodeExtensions = @() }
+    }
+    $zeroByteScan = @(Invoke-DevCleanScan -Targets @($zeroByteTarget) -ProjectRoot $ProjectRoot -LogCallback $silentLog -ExtraContext $ctx)
+    Assert-True ((Get-SafeCount -Collection $zeroByteScan) -eq 0) "Invoke-DevCleanScan excludes 0-byte ghost components by default"
+    $zeroByteIncluded = @(Invoke-DevCleanScan -Targets @($zeroByteTarget) -ProjectRoot $ProjectRoot -IncludeClean -LogCallback $silentLog -ExtraContext $ctx)
+    Assert-True ((Get-SafeCount -Collection $zeroByteIncluded) -eq 1 -and $zeroByteIncluded[0].TotalBytes -eq 0) "Invoke-DevCleanScan returns 0-byte component when -IncludeClean is passed"
 
     # ------------------------------------------------------------------
     # 7. WPF XAML Load, Build-InspectText & Real ShowDialog Startup Smoke Test
