@@ -34,7 +34,8 @@ Assert-True ($targets.Count -ge 16) "Catalog contains at least 16 targets (found
 
 $expectedIds = @(
     "wsl", "docker", "nodejs", "git", "vscode", "notepadpp", "github-desktop",
-    "python", "java", "dotnet", "rust", "golang", "cursor", "windsurf", "msys2", "mingw"
+    "python", "java", "dotnet", "rust", "golang", "cursor", "windsurf", "msys2", "mingw",
+    "flutter"
 )
 foreach ($id in $expectedIds) {
     $t = $targets | Where-Object { $_.id -eq $id } | Select-Object -First 1
@@ -65,6 +66,10 @@ $unsafePaths = @(
     "C:\RandomFolder",
     "C:\Projects",
     "E:\Games",
+    "C:\src",
+    "C:\src\other-project",
+    "D:\Work\flutter",
+    "C:\flutter-projects",
     "%UNEXPANDED_VAR%\something"
 )
 foreach ($up in $unsafePaths) {
@@ -77,6 +82,9 @@ $safePaths = @(
     "C:\mingw64",
     "C:\msys64",
     "C:\w64devkit",
+    "C:\flutter",
+    "C:\src\flutter",
+    "C:\tools\flutter",
     (Join-Path $env:USERPROFILE ".docker"),
     (Join-Path $env:LOCALAPPDATA "Docker"),
     (Join-Path $env:LOCALAPPDATA "wsl")

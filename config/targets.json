@@ -919,6 +919,62 @@
         "windowsTerminalNames": [],
         "vsCodeExtensions": []
       }
+    },
+    {
+      "id": "flutter",
+      "name": "Flutter & Dart SDK",
+      "category": "Mobile & Cross-Platform SDKs",
+      "description": "Flutter SDK (git checkout or zip, auto-located and verified), SDK bin\\cache, pub package cache, Dart analysis server cache, FVM/Puro SDK caches, and Flutter/Dart tool settings.",
+      "requiresAdminForApp": false,
+      "handler": {
+        "type": "powershell",
+        "path": "handlers/flutter/FlutterHandler.ps1"
+      },
+      "app": {
+        "wingetIds": [],
+        "uninstallDisplayNames": [],
+        "appxPatterns": [],
+        "processes": [],
+        "services": []
+      },
+      "residuals": [
+        "%LOCALAPPDATA%\\Pub\\Cache",
+        "%APPDATA%\\Pub\\Cache",
+        "%LOCALAPPDATA%\\.dartServer",
+        "%APPDATA%\\.dartServer",
+        "%USERPROFILE%\\.dartServer",
+        "%APPDATA%\\.flutter-devtools",
+        "%LOCALAPPDATA%\\fvm",
+        "%USERPROFILE%\\fvm",
+        "%USERPROFILE%\\.puro"
+      ],
+      "configs": [
+        "%APPDATA%\\.flutter_settings",
+        "%APPDATA%\\.flutter",
+        "%APPDATA%\\.flutter_tool_state",
+        "%APPDATA%\\.dart-tool",
+        "%APPDATA%\\.dart"
+      ],
+      "integrations": {
+        "pathPatterns": [
+          "*\\flutter\\bin*",
+          "*\\Pub\\Cache\\bin*",
+          "*\\fvm\\default\\bin*",
+          "*\\.puro\\bin*"
+        ],
+        "envVars": [
+          "FLUTTER_ROOT",
+          "PUB_CACHE",
+          "FVM_CACHE_PATH",
+          "PURO_ROOT"
+        ],
+        "windowsTerminalSources": [],
+        "windowsTerminalNames": [],
+        "vsCodeExtensions": [
+          "dart-code.dart-code",
+          "dart-code.flutter"
+        ]
+      }
     }
   ]
 }
