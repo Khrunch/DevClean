@@ -9,9 +9,10 @@ A modular, zero-dependency Windows utility (inspired by [Chris Titus Tech's WinU
   2. **AppData, Caches & Residual Files** (virtual disks, daemon logs, package caches)
   3. **User Configs & Dotfiles** (`.gitconfig`, `.npmrc`, `.wslconfig`, `.docker` — *unchecked by default for safety*)
   4. **PATH, Environment Variables & Editor/Terminal Integrations** (Windows Terminal profiles, VS Code extensions, `PATH` pruning)
-- **Supported Suites (16):**
+- **Supported Suites (17):**
   - **Containers & Linux:** WSL (Windows Subsystem for Linux), Docker Desktop
   - **Runtimes & Languages:** Node.js (`npm`/`yarn`/`pnpm`/`nvm`/`fnm`/`volta`), Python (`pip`/`uv`/`poetry`/`Jupyter`), Java JDK / Maven / Gradle, .NET SDK & NuGet, Rust (`rustup`/`cargo`), Go (Golang)
+  - **Mobile & Cross-Platform SDKs:** Flutter & Dart SDK (auto-located git/zip SDK, `pub` cache, Dart analysis server cache, FVM/Puro caches)
   - **Compilers & Toolchains:** MSYS2 (`C:\msys64`), Portable MinGW-w64 / WinLibs / w64devkit (`C:\mingw64` & PATH-discovered standalone folders)
   - **Editors & IDEs:** Visual Studio Code, Cursor, Windsurf, Notepad++
   - **Version Control:** Git for Windows, GitHub Desktop
@@ -70,6 +71,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -STA -File .\tests\DevClean.Tests.
 ```
 
 ## Changelog
+
+### Unreleased
+- Added **Flutter & Dart SDK** (`flutter`) under a new **Mobile & Cross-Platform SDKs** category:
+  - Locates the installer-less SDK from `FLUTTER_ROOT`, `flutter` on `PATH`, and documented locations, and only accepts folders that contain `bin\flutter.bat` and `packages\flutter_tools` (junction/symlink roots from FVM/Puro are skipped).
+  - Cleans SDK `bin\cache`, the `pub` cache (`%LOCALAPPDATA%\Pub\Cache`, custom `PUB_CACHE`), the Dart analysis server cache (`.dartServer`), DevTools data, and FVM/Puro SDK caches; Flutter/Dart tool settings stay opt-in configs.
+  - Stops only processes running from inside the SDK before removing it, and prunes Flutter/`pub` `PATH` entries, related env vars, and the Dart/Flutter VS Code extensions.
+- `Test-IsSafeDeletePath` now allows the documented Flutter SDK roots `C:\flutter`, `C:\src\flutter`, and `C:\tools\flutter`; other custom roots stay blocked and are reported for manual removal.
 
 ### v1.2.0
 - Expanded DevClean from 7 to **16 supported suites**, adding full detection, backup, dry-run, and cleanup support for:

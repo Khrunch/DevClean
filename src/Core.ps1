@@ -256,6 +256,12 @@ function Test-IsSafeDeletePath {
         return $true
     }
 
+    # Allow the documented Flutter SDK locations (C:\flutter, C:\src\flutter, C:\tools\flutter).
+    # FlutterHandler only passes these after verifying bin\flutter.bat + packages\flutter_tools.
+    if ($lower -match '^[a-z]:\\(flutter|src\\flutter|tools\\flutter)$') {
+        return $true
+    }
+
     # Require reasonable path depth: e.g. C:\A\B (at least 3 parts), unless parent is ProgramData / Program Files
     $segments = @($fullPath.Split('\') | Where-Object { $_ -ne "" })
     if ($segments.Count -lt 3) { return $false }
